@@ -14,15 +14,15 @@
   "source": {
     "url": "https://roxley.com/products/brass-lancashire",
     "rule_version": "roxley-2018.11.20-en",
-    "revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-10-04"
+    "revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-11-29"
   },
   "game": {
     "slug": "brass-lancashire",
     "title": "Brass: Lancashire",
-    "summary": "運河時代と鉄道時代の2時代を通じて産業と輸送網を築き、綿花を港や遠隔市場へ売却しながらリンクと稼働済み産業から勝利点を得る経済戦略ゲーム。",
+    "summary": "運河・鉄道の2時代で産業を建て、綿の売却や資源の消費によって産業を稼働させ、収入・リンク・産業から勝利点を得る経済戦略ゲーム。",
     "source_url": "https://roxley.com/products/brass-lancashire",
-    "source_revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-10-04",
-    "generated_from_source_revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-10-04",
+    "source_revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-11-29",
+    "generated_from_source_revision": "roxley-product-plus-rulebook-2018.11.20-accessed-2026-11-29",
     "title_ja": "ブラス：ランカシャー",
     "title_en": "Brass: Lancashire",
     "min_players": 2,
@@ -50,43 +50,227 @@
     "version": 1,
     "nodes": [
       {
+        "rule_id": "setup.board",
+        "node_type": "setup",
+        "normalized_statement": "人数表示に合わないカード・遠隔綿市場タイルと説明書アイコン付きカード2枚を除き、残りを別々に混ぜます。全人数で通常の全面マップを使います。石炭・鉄市場の全枠に各資源を1個ずつ置き、遠隔市場マーカーは最上段、山札の下には人数分のカードをデッキタイルで区切って残します。",
+        "sequence": 10,
+        "section_heading": "BOARD SETUP",
+        "locator_id": "brass-lancashire:rulebook:setup.board"
+      },
+      {
+        "rule_id": "setup.player",
+        "node_type": "setup",
+        "normalized_statement": "各自£30、個人ボード、自色の産業タイル・リンク14枚、手札8枚を用意します。産業タイルは種類・レベル別の枠に積み、勝利点マーカーは0、収入マーカーは進行トラックの10に置きます。初期手番順は無作為です。",
+        "sequence": 20,
+        "section_heading": "PLAYER AREA SETUP",
+        "locator_id": "brass-lancashire:rulebook:setup.player"
+      },
+      {
         "rule_id": "game.two-eras",
         "node_type": "phase",
-        "normalized_statement": "The game is played over the Canal Era and the Rail Era. Each era continues in rounds until both the draw deck and all players' hands are exhausted; there are 8, 9, or 10 rounds per era with 4, 3, or 2 players respectively.",
-        "sequence": 10,
+        "normalized_statement": "運河時代と鉄道時代の2時代を行います。4人なら各8ラウンド、3人なら各9、2人なら各10です。山札と全員の手札が尽きると時代が終わります。",
+        "sequence": 30,
         "section_heading": "THE GOAL / ROUNDS",
         "locator_id": "brass-lancashire:rulebook:rounds"
       },
       {
         "rule_id": "turn.actions",
         "node_type": "turn",
-        "normalized_statement": "On a normal turn, perform two actions, discarding one card for each action, then refill your hand to eight cards if possible. During the first round of the Canal Era, each player performs only one action.",
-        "sequence": 20,
-        "section_heading": "PLAYER TURNS",
+        "normalized_statement": "手番は原則2アクション、運河時代の第1ラウンドだけ1アクションです。建設・ネットワーク・開発・売却・借金から選び、各アクションにつき手札1枚を捨てます。同じアクションを繰り返せます。パスもカード1枚を捨てます。手番終了後、可能なら手札を8枚まで補充します。4人戦では合計31アクションです。",
+        "sequence": 40,
+        "section_heading": "PLAYER TURNS / ACTIONS LIST",
         "locator_id": "brass-lancashire:rulebook:turn"
+      },
+      {
+        "rule_id": "round.order",
+        "node_type": "round_end",
+        "normalized_statement": "アクションで支払った現金は手番順トラック上の自分のキャラクターに置きます。次ラウンドは支出額の少ない順で、同額なら相対順を維持します。その後、支出を銀行に戻し収入を処理します。",
+        "sequence": 50,
+        "section_heading": "END OF ROUND",
+        "locator_id": "brass-lancashire:rulebook:round.order"
+      },
+      {
+        "rule_id": "income.round",
+        "node_type": "effect",
+        "normalized_statement": "最終ラウンドを除き、ラウンド終了時に収入マーカーの位置に対応する収入レベル分の現金を銀行から得ます。負の収入なら支払います。マーカーの位置と収入レベルは別で、産業の収入増加はマス単位、借金はレベル単位です。",
+        "sequence": 60,
+        "section_heading": "END OF ROUND",
+        "locator_id": "brass-lancashire:rulebook:income.round"
+      },
+      {
+        "rule_id": "income.shortfall",
+        "node_type": "exception",
+        "normalized_statement": "負の収入を払えないとき、自分の盤上の産業（リンク不可）を建設費の半額・端数切り捨てで除去し、必要額を確保した時点で止めます。なお不足する£1ごとに可能なら1勝利点を失います。",
+        "sequence": 70,
+        "section_heading": "END OF ROUND",
+        "locator_id": "brass-lancashire:rulebook:income.shortfall"
+      },
+      {
+        "rule_id": "network.ownership",
+        "node_type": "condition",
+        "normalized_statement": "自分の産業がある都市と自分のリンクに隣接する都市が自分のネットワークです。一方、2地点の接続判定は所有者を問わず全員のリンクをたどれます。建設可能な範囲と資源・綿の輸送可能な範囲は区別します。",
+        "sequence": 80,
+        "section_heading": "YOUR NETWORK / CONNECTED LOCATIONS",
+        "locator_id": "brass-lancashire:rulebook:network.ownership"
+      },
+      {
+        "rule_id": "resource.coal",
+        "node_type": "condition",
+        "normalized_statement": "石炭が必要な産業や鉄道は配置後に供給源と接続している必要があります。接続済みで石炭が残る最も近い炭鉱（他人所有でも可）から無料で使い、同距離なら選べます。なければ取引アイコン（表裏を問わない港・盤端の一部地点）との接続を条件に市場の安い枠から購入し、市場が空なら1個£5です。",
+        "sequence": 90,
+        "section_heading": "CONSUMING COAL",
+        "locator_id": "brass-lancashire:rulebook:resource.coal"
+      },
+      {
+        "rule_id": "resource.iron",
+        "node_type": "condition",
+        "normalized_statement": "鉄は接続不要です。盤上の鉄が残る製鉄所から、所有者・距離を問わず無料で使います。複数の製鉄所に分けても構いません。盤上になければ市場の安い枠から購入し、市場が空なら1個£5です。",
+        "sequence": 100,
+        "section_heading": "CONSUMING IRON",
+        "locator_id": "brass-lancashire:rulebook:resource.iron"
+      },
+      {
+        "rule_id": "action.build",
+        "node_type": "action",
+        "normalized_statement": "都市カードなら指定都市にネットワーク外でも建設できます。産業カードなら該当産業を自分のネットワーク内に建てます。自分の産業・リンクが盤上に一切なければ産業カードでも任意の適合都市に建設できます。個人ボードから該当産業の最も低いレベルを選び、専用枠を優先し、空きがなければ複合枠に置き、建設費と資源を支払います。",
+        "sequence": 110,
+        "section_heading": "BUILD ACTION",
+        "locator_id": "brass-lancashire:rulebook:action.build"
+      },
+      {
+        "rule_id": "action.double-build",
+        "node_type": "action",
+        "normalized_statement": "手番の2アクション両方を使い、任意の手札2枚を捨てて好きな都市カード1枚として建設できます。産業は1軒だけで、空き枠・技術レベル・費用・資源・時代制限は通常どおりです。最初の1アクションしかない手番では使えません。",
+        "sequence": 120,
+        "section_heading": "BUILD ACTION / DOUBLE ACTION BUILD",
+        "locator_id": "brass-lancashire:rulebook:action.double-build"
+      },
+      {
+        "rule_id": "build.era",
+        "node_type": "condition",
+        "normalized_statement": "運河時代は同一都市に自分の産業を最大1軒だけ置けます。他人の産業との同居は可能です。鉄道時代は同一都市に複数建てられます。個人ボードの時代制限アイコンに従い、建設できない低レベルは必要に応じて開発で除きます。",
+        "sequence": 130,
+        "section_heading": "CANAL ERA BUILDING / RAIL ERA BUILDING",
+        "locator_id": "brass-lancashire:rulebook:build.era"
+      },
+      {
+        "rule_id": "build.shipyard",
+        "node_type": "condition",
+        "normalized_statement": "鍵マークの造船所は建設できません。開発で除去し、建設可能なレベルを解禁します。建設した造船所は直ちに裏返り、所有者の収入が増えます。",
+        "sequence": 140,
+        "section_heading": "BUILDING A SHIPYARD",
+        "locator_id": "brass-lancashire:rulebook:build.shipyard"
+      },
+      {
+        "rule_id": "build.market",
+        "node_type": "effect",
+        "normalized_statement": "炭鉱・製鉄所は建設時にタイル表示数の資源を置きます。取引アイコンにつながった炭鉱と、接続を問わない製鉄所は市場の空きへ高価格枠から可能な限り直ちに移し、その代金を銀行から得ます。市場への売却は建設アクション時だけで、後の接続・手番では行いません。全資源がなくなれば裏返します。",
+        "sequence": 150,
+        "section_heading": "MOVING COAL AND IRON TO THE MARKET",
+        "locator_id": "brass-lancashire:rulebook:build.market"
+      },
+      {
+        "rule_id": "build.overbuild",
+        "node_type": "condition",
+        "normalized_statement": "同種の上位レベル産業で上書きできます。自分の産業は残存資源を供給へ戻して上書き可能です。他人の産業は炭鉱・製鉄所に限り、対応資源が盤上の全産業にも市場にもない場合だけ上書きできます。除去したタイルは今後得点せず、既得の収入・勝利点は取り消しません。",
+        "sequence": 160,
+        "section_heading": "OVERBUILDING",
+        "locator_id": "brass-lancashire:rulebook:build.overbuild"
+      },
+      {
+        "rule_id": "action.develop",
+        "node_type": "action",
+        "normalized_statement": "任意のカード1枚を捨て、個人ボードから産業タイルを1枚または2枚除去します。各タイルについてその産業の最も低いレベルから選び、鉄1個を消費します。別種の産業を組み合わせてもよく、盤上への建設や得点は発生しません。",
+        "sequence": 170,
+        "section_heading": "DEVELOP ACTION",
+        "locator_id": "brass-lancashire:rulebook:action.develop"
       },
       {
         "rule_id": "action.sell",
         "node_type": "action",
-        "normalized_statement": "A Sell action flips eligible Cotton Mills by selling cotton either through a connected unflipped Port or, when available, to the Distant Cotton Market. Port and market effects adjust income and may advance the Distant Cotton Market marker.",
-        "sequence": 30,
+        "normalized_statement": "任意のカード1枚を捨て、自分の未裏返しの紡績所を1軒ずつ選んで売却します。各軒について接続済み未使用港か遠隔綿市場を選び、成功すれば紡績所を裏返して収入を進めます。条件を満たす限り1アクションで複数軒売却でき、固定の回数上限はありません。売却で直接現金は得ません。",
+        "sequence": 180,
         "section_heading": "SELL ACTION",
         "locator_id": "brass-lancashire:rulebook:sell"
       },
       {
+        "rule_id": "sell.port",
+        "node_type": "condition",
+        "normalized_statement": "紡績所とつながった未裏返しの港（他人所有でも可）へ売ります。港1軒につき紡績所1軒を売却でき、両方のタイルを裏返して各所有者の収入マーカーを進めます。裏返った港は通常の売却先には使えません。",
+        "sequence": 190,
+        "section_heading": "SELL ACTION / SELLING USING A PORT",
+        "locator_id": "brass-lancashire:rulebook:sell.port"
+      },
+      {
+        "rule_id": "sell.distant",
+        "node_type": "condition",
+        "normalized_statement": "遠隔市場マーカーが×以外で、紡績所が取引アイコンに接続していれば売却を試みられます。取引アイコン付きの港は表裏を問いません。市場タイルを1枚めくり捨て場へ置き、その数字に従って共通の市場マーカーを進めます。×に達しなければ、到達位置の収入ボーナスと紡績所の収入増加を得て裏返します。経由する港は裏返しません。",
+        "sequence": 200,
+        "section_heading": "SELL ACTION / SELLING TO THE DISTANT COTTON MARKET",
+        "locator_id": "brass-lancashire:rulebook:sell.distant"
+      },
+      {
+        "rule_id": "sell.market-limit",
+        "node_type": "exception",
+        "normalized_statement": "遠隔市場は全員で共有し、残り需要が売却の上限を決めます。マーカーが×に達した売却は失敗し、その紡績所は裏返さず、売却アクション全体を直ちに終了します。それ以前の成功は有効です。以後、その時代は遠隔市場を利用できません。通常の港への売却は別の売却アクションで可能です。例えば閉鎖まで5マスのとき、2マス減少なら成功し残り3マス、次に3マス減少なら失敗します。",
+        "sequence": 210,
+        "section_heading": "SELL ACTION / SELLING TO THE DISTANT COTTON MARKET",
+        "locator_id": "brass-lancashire:rulebook:sell.market-limit"
+      },
+      {
+        "rule_id": "action.loan",
+        "node_type": "action",
+        "normalized_statement": "任意のカード1枚を捨て£10・£20・£30から借り、収入レベルをそれぞれ1・2・3段階下げ、下げたレベルの最も高いマスに置きます。収入レベル-10未満になる借金は禁止。元本返済は不要です。鉄道時代の最後の4ラウンドは借金できません。",
+        "sequence": 220,
+        "section_heading": "LOAN ACTION",
+        "locator_id": "brass-lancashire:rulebook:action.loan"
+      },
+      {
         "rule_id": "action.network",
         "node_type": "action",
-        "normalized_statement": "A Network action places links adjacent to the player's network. Canal links are used only in the Canal Era; rail links are used only in the Rail Era and require coal, with the rulebook specifying the cost and conditions for building one or two rail links.",
-        "sequence": 40,
+        "normalized_statement": "任意のカード1枚を捨て、自分のネットワークに隣接する未使用の路線へリンクを置きます。運河時代は1本£3。鉄道時代は1本£5、2本なら1アクションで合計£15です。鉄道1本ごとに石炭1個を必要とし、2本も1本ずつ配置して石炭供給への接続を確認します。",
+        "sequence": 230,
         "section_heading": "NETWORK ACTION",
         "locator_id": "brass-lancashire:rulebook:network"
       },
       {
+        "rule_id": "industry.flip",
+        "node_type": "effect",
+        "normalized_statement": "紡績所・港は売却、炭鉱・製鉄所は最後の資源がなくなったとき、造船所は建設時に裏返ります。裏返った産業の所有者は直ちにタイル右下のマス数だけ収入マーカーを進めます（上限レベル30）。他人が資源を使った場合も所有者が収入を得ます。",
+        "sequence": 240,
+        "section_heading": "FLIPPING INDUSTRY TILES / INCREASING YOUR INCOME",
+        "locator_id": "brass-lancashire:rulebook:industry.flip"
+      },
+      {
+        "rule_id": "score.links",
+        "node_type": "scoring",
+        "normalized_statement": "各時代終了時、自分の各リンクについて両端の都市にあるリンク得点アイコンを合計します。他人の産業や盤面印刷のアイコンも対象です。例えば両端に3個と4個あれば7点です。リンクは得点後に盤上から取り除きます。利用されるたびに現金や得点が入るわけではありません。",
+        "sequence": 250,
+        "section_heading": "END OF CANAL & RAIL ERA",
+        "locator_id": "brass-lancashire:rulebook:score.links"
+      },
+      {
+        "rule_id": "score.industry",
+        "node_type": "scoring",
+        "normalized_statement": "自分の裏返った産業の左下の勝利点を合計します。未裏返しの産業は0点です。運河時代終了時に盤上のレベル1産業を除去し、レベル2以上は表裏を問わず残します。裏返った上位産業が鉄道時代終了時にも残っていれば再度得点します。",
+        "sequence": 260,
+        "section_heading": "END OF CANAL & RAIL ERA",
+        "locator_id": "brass-lancashire:rulebook:score.industry"
+      },
+      {
+        "rule_id": "era.transition",
+        "node_type": "phase",
+        "normalized_statement": "運河得点・レベル1除去後、遠隔市場マーカーを最上段へ戻し、市場タイルをすべて混ぜ直します。デッキタイル下のカードと全員の捨て札を混ぜ、各自手札8枚を引き、山札の下に人数の2倍のカードを区切って残します。手持ち現金・収入・既得点は引き継ぎます。",
+        "sequence": 270,
+        "section_heading": "END OF CANAL ERA",
+        "locator_id": "brass-lancashire:rulebook:era.transition"
+      },
+      {
         "rule_id": "game.victory",
         "node_type": "victory",
-        "normalized_statement": "Victory points are scored at the end of each era for link tiles and flipped industry tiles. After scoring at the end of the Rail Era, the player with the most victory points wins.",
-        "sequence": 50,
-        "section_heading": "THE GOAL",
+        "normalized_statement": "鉄道時代のリンク・産業得点後、所持金£10ごとに1勝利点を追加します。収入レベル自体は得点ではありません。合計勝利点最多が勝ち、同点は収入、次いで所持金、なお同点なら引き分けです。",
+        "sequence": 280,
+        "section_heading": "END OF RAIL ERA / WINNING THE GAME",
         "locator_id": "brass-lancashire:rulebook:victory"
       }
     ],
