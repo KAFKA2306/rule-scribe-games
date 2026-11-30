@@ -3,7 +3,7 @@
   "source": "https://api.vercel.com/v1/query/web-analytics/visits/aggregate",
   "event_source": "https://api.vercel.com/v1/query/web-analytics/events/aggregate",
   "scope": "production Web Analytics; custom-event export may be plan-limited",
-  "collected_at": "2026-11-29T07:43:27.377632+00:00",
+  "collected_at": "2026-11-30T08:44:00.453592+00:00",
   "days": [
     {
       "date": "2026-07-26",
@@ -634,6 +634,11 @@
       "date": "2026-11-28",
       "pageviews": 10,
       "visitors": 10
+    },
+    {
+      "date": "2026-11-29",
+      "pageviews": 3,
+      "visitors": 3
     }
   ],
   "affiliate_outbound": {
@@ -643,14 +648,14 @@
   },
   "affiliate_outbound_days": [],
   "rolling_window": {
-    "since": "2026-10-29",
-    "until": "2026-11-29",
+    "since": "2026-10-30",
+    "until": "2026-11-30",
     "limit_per_breakdown": 100,
     "request_paths": [
       {
         "requestPath": "/",
-        "pageviews": 53,
-        "visitors": 47
+        "pageviews": 56,
+        "visitors": 50
       },
       {
         "requestPath": "/games/skull-king",
@@ -691,8 +696,8 @@
     "referrers": [
       {
         "referrerHostname": "",
-        "pageviews": 68,
-        "visitors": 52
+        "pageviews": 71,
+        "visitors": 55
       },
       {
         "referrerHostname": "bing.com",
