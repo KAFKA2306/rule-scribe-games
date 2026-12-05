@@ -1,34 +1,27 @@
-# RuleSet Identity v1
+# ルールセットの識別（RuleSet Identity v1）
 
-## Purpose
+<a id="purpose"></a>
+## 手元の版に合ったルールを選ぶ
 
-`Game` identityと、実際に適用されるルールの版・言語・platform・revisionを分離するためのcanonical contractです。
+同じ作品でも、物理版とBoard Game Arena版、翻訳版、改訂版、任意ルールで内容が変わります。作品は `Game`、実際に適用する一組のルールは `RuleSet` として区別します。ルールの進行・例外と、カードなどの構成物は、その `RuleSet` にひも付きます。
 
-```text
-Game
-  └─ RuleSet
-      ├─ RuleNode / RuleEdge
-      └─ ComponentCatalog (Ontology v2 follow-up)
-```
+<a id="identity-boundary"></a>
+## IDと版の情報を分ける
 
-同一Gameに物理版、Board Game Arena実装、改訂版、翻訳版、optional variantが存在しても、RuleNodeやComponentを混線させないことを目的とします。
+`ruleset_id` には `public.rule_sets.id` を使います。画面に出す版名や翻訳名はIDではありません。版を見分けるために、次の情報を個別に持ちます。
 
-## Identity boundary
+| 項目 | 意味 |
+| :--- | :--- |
+| `game_id` | 対象の作品 |
+| `edition_label` | 版名 |
+| `language_code` | 言語・地域（BCP 47相当） |
+| `platform` | `physical`、`boardgamearena` など、出典で確認した実装先 |
+| `revision_label` | 読者に示す改訂名 |
+| `variant_label` | 派生ルールの名前 |
+| `source_revision` | ルールブックやAPIなど、出典側の改訂識別子 |
+| `version` | リポジトリ・DB内のレコードの版 |
 
-`public.rule_sets.id` をstable `ruleset_id`として扱います。表示ラベルや翻訳名をIDとして使用しません。
-
-RuleSet identityの主要軸は独立して保持します。
-
-- `game_id`: canonical Game identity
-- `edition_label`: edition名。確認できない場合はNULL
-- `language_code`: BCP 47相当のlanguage/locale文字列。確認できない場合はNULL
-- `platform`: `physical`, `boardgamearena`等の実装platform。sourceで確認できる場合のみ
-- `revision_label`: 人間向けrevision label。確認できない場合はNULL
-- `source_revision`: source document/API側のrevision識別子
-- `variant_label`: variant名
-- `version`: repository/database内でのRuleSet record version
-
-NULLはunknownを意味します。migrationやread pathでGame直下のlegacy値からedition/platform/revisionを推測して埋めません。
+`NULL` は不明を表します。移行時も読み取り時も、作品に残る旧データから版・プラットフォーム・改訂を推測して補いません。
 
 ## Lifecycle and verification
 
@@ -47,7 +40,7 @@ NULLはunknownを意味します。migrationやread pathでGame直下のlegacy�
 - `verified`
 - `rejected`
 
-source URLが存在することとRuleSet identityがverifiedであることは別状態です。field/claim-level evidenceは #175 で追加します。
+出典URLが付いている状態と、どの版のルールかを確認できた状態は別です。ルール個々の記述は[記述と出典の仕様](CLAIM_EVIDENCE_V1.md)（#175）で扱います。
 
 ## Relations
 
@@ -84,21 +77,12 @@ v1ではidentity軸ごとに:
 
 PostgreSQL partial unique index reference: https://www.postgresql.org/docs/current/indexes-partial.html
 
-## Rule Graph selection
+<a id="rule-graph-selection"></a>
+## ルールグラフは版を指定して読む
 
-`GET /api/games/{slug}/rule-graph` は次の契約です。
+候補は `GET /api/games/{slug}/rule-sets` で取得します。`GET /api/games/{slug}/rule-graph` に `rule_set_id` を渡すと、そのゲームに属する指定のルールセットだけを読みます。
 
-- active RuleSetが1件だけ: 後方互換としてそのgraphを返せる
-- active RuleSetが複数: 未指定では`not_available`としてfail-closed
-- `rule_set_id`を明示: そのGameに属する指定RuleSetだけを読む
-
-版が複数ある状態で「最新版らしいもの」を自動選択しません。
-
-RuleSet候補は次で取得します。
-
-```http
-GET /api/games/{slug}/rule-sets
-```
+版を指定せずに読めるのは、後方互換のため有効なルールセットが1件だけの場合です。複数あるときは `not_available` を返します。更新順や版名で代わりの版を選ぶことはありません。
 
 ## Presentation Projection boundary
 
