@@ -102,7 +102,7 @@ Quick Rules と今後のUGUG・図解は、グラフの要素から生成する�
 
 Pydanticは `rule_id` の重複、存在しない要素への参照、条件と効果の組み合わせの誤り、`not_available` なのに要素がある応答、未定義の種類を拒否する。
 
-SQLでは種類と参照先に制約を設ける。有効なルールセットは一つのゲームにつき一つで、監査用ビューを持つ。
+SQLは要素の種類と参照先を制約する。有効なルールセットを一つに絞る単位は、ゲーム全体ではなく、ゲーム・版・言語・プラットフォーム・改訂・派生ルールの組み合わせ。たとえば、同じゲームの物理版とBoard Game Arena版は同時に有効にできる。[ルールセットの識別](RULESET_IDENTITY_V1.md)・[DBの一意制約](../backend/app/db/migrations/013_ruleset_identity.sql)。
 
 <a id="primary-references"></a>
 ## 一次資料
