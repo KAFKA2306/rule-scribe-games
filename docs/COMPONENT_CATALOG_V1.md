@@ -1,169 +1,52 @@
-# Component Catalog v1
+# 構成物カタログ v1
 
-## Purpose
+<a id="purpose"></a>
+## 手元の版にあるカード・タイル・コマを調べる
 
-Ontology v2で、意味概念とゲーム内実体を分離する正準component layerです。
+「資源トークン」はゲームをまたいで使う概念（`Concept`）です。特定の版に入っているトークンは構成物（`Component`）として登録します。[概念分類](CONCEPT_TAXONOMY_V1.md)に個々のカードやタイルを並べず、構成物から概念と[ルール](RULE_GRAPH_V1.md)にたどれるようにします。
 
-```text
-Game
-  └─ RuleSet
-      ├─ Rule Graph
-      ├─ Concept Taxonomy
-      └─ Component Catalog
-          ├─ ComponentSet
-          ├─ PropertyDefinition
-          └─ Component
-              ├─ ComponentProperty
-              └─ Ability
-```
+<a id="ruleset-boundary"></a>
+カタログはゲームではなく、版ごとのルールセット（`ruleset_id`、#174）に属します。物理版とデジタル版で名前や `component_id` が同じでも、属性と能力は版ごとに保持します。
 
-`Concept` は「冒険者カード」「資源トークン」「ドロー」のような意味・分類を表します。`Component` は特定RuleSetに実在する個々のカード種類、タイル種類、トークン、ダイス等を表します。個々のComponentを`ConceptType.COMPONENT`へ大量登録しません。
+<a id="component-kinds"></a>
+## 構成物・まとまり・能力
 
-## RuleSet boundary
+表示上の種類は `card`、`tile`、`token`、`die`、`board`、`figure`、`sheet`、`role`、`marker`、`track`、`other`。ゲーム固有の属性とは別です。
 
-Component Catalogは必ず#174の`ruleset_id`に所属します。同じ`component_id` / canonical nameを物理版とdigital版で保持しても、property/abilityを上書きしません。
+<a id="componentset"></a>
+- **まとまり（`ComponentSet`）**：冒険者や地形タイルなどをまとめます。`component_set_id`、`ruleset_id`、正規名、根拠を持ち、種類と親のまとまりは任意です。例：`adventurers`、`quest-cards`、`terrain.tiles`、`resource.tokens`。
+<a id="component"></a>
+- **構成物（`Component`）**：版内で安定した `component_id`、`component_set_id`、正規名、種類、属性、能力、概念・ルールへの参照、根拠を持ちます。数量は任意です。
+<a id="ability"></a>
+- **能力（`Ability`）**：`ability_id`、概念・ルールへの参照と根拠を持ち、印刷・原資料の文言と整理した表示名は必要に応じて残します。カードに印刷された文言と、適用するルール（`RuleNode`）を区別します。
 
-Game直下へcomponent truthを保存せず、APIも`rule_set_id`を明示必須とします。
+<a id="propertydefinition"></a>
+## ゲーム固有の属性は、版ごとに型を決める
 
-## Component kinds
+YROの `faction` や `combat_value` は共通の構成物テーブルに列を追加せず、ルールセットの `PropertyDefinition` で定義します。定義には `property_key`、言語別の `labels`、`value_type`、値の個数を示す `cardinality`、絞り込み・並べ替え可否（`filterable`・`sortable`）、根拠を持ちます。`unit` と列挙値は必要に応じて定義します。
 
-v1:
+<a id="typed-property-storage"></a>
+| 型 | 保存列 |
+| :--- | :--- |
+| `text` | `text_value` |
+| `integer` | `integer_value` |
+| `number` | `number_value` |
+| `boolean` | `boolean_value` |
+| `enum` | `enum_value` |
+| `concept_ref` | `concept_ref_id` |
+| `component_ref` | `component_ref_id` |
 
-- card
-- tile
-- token
-- die
-- board
-- figure
-- sheet
-- role
-- marker
-- track
-- other
+Pydantic と PostgreSQL で同じ型を扱います。`component_properties` の1行に保存する値は型に合う1つ。型と `cardinality`（`one` / `many`）を複合外部キーで定義にそろえ、`one` は部分一意索引で1値に制限します。`component_ref` の参照先は同じルールセット内です。
 
-これは表示カテゴリであり、ゲーム固有の属性列ではありません。
+<a id="concept--rule-bridges"></a>
+## 概念・ルール・出典をたどる
 
-## ComponentSet
+構成物からは `component_concepts` と `component_rule_nodes`、能力からは `component_ability_concepts` と `component_ability_rule_nodes` を通じて、概念とルールへたどれます。
 
-Componentを意味のある集合へまとめます。
-
-- stable `component_set_id`
-- `ruleset_id`
-- canonical name
-- optional kind
-- optional parent set
-- verification/source linkage
-
-例: `adventurers`, `quest-cards`, `terrain.tiles`, `resource.tokens`。
-
-## PropertyDefinition
-
-YROの`faction`や`combat_value`のようなgame-specific propertyをglobal `components` tableのnullable columnにはしません。RuleSetごとのPropertyDefinitionで宣言します。
-
-Fields:
-
-- stable `property_key`
-- localized `labels`
-- `value_type`
-- `cardinality`
-- optional `unit`
-- optional enum values
-- `filterable`
-- `sortable`
-- verification/source linkage
-
-Value types:
-
-- text
-- integer
-- number
-- boolean
-- enum
-- concept_ref
-- component_ref
-
-Cardinality:
-
-- one
-- many
-
-Pydantic contractとPostgreSQLのgeneric typed-value columnsの両方で型を表現します。YRO専用、IPSO専用などのproperty columnは追加しません。
-
-## Typed property storage
-
-`component_properties` はゲーム固有列ではなく型ごとのstorage columnを持ちます。
-
-```text
-text_value
-integer_value
-number_value
-boolean_value
-enum_value
-concept_ref_id
-component_ref_id
-```
-
-1 rowではexactly one typed valueだけを許可します。`value_type` / `cardinality` はPropertyDefinitionへの複合FKで一致させ、`cardinality=one`はpartial unique indexで1値に制限します。`component_ref`は同じRuleSet内のComponentへだけ参照できます。
-
-## Component
-
-- stable `component_id` within RuleSet
-- `component_set_id`
-- canonical name
-- kind
-- optional quantity
-- typed properties
-- abilities
-- Concept links
-- RuleNode links
-- verification/source linkage
-
-表示名はidentityではありません。同名componentでもRuleSetが異なれば別versionのproperty/abilityを保持できます。
-
-## Ability
-
-printed component textとnormalized rule truthを分離します。
-
-Abilityは:
-
-- stable `ability_id`
-- optional printed/source text
-- optional normalized label
-- Concept backlinks
-- RuleNode backlinks
-- verification/source linkage
-
-を持ちます。printed text自体をRuleNode statementの代替truthとして扱いません。
-
-## Concept / Rule bridges
-
-Canonical bridge:
-
-```text
-Component -> component_concepts -> Concept
-Component -> component_rule_nodes -> RuleNode
-Ability -> component_ability_concepts -> Concept
-Ability -> component_ability_rule_nodes -> RuleNode
-```
-
-Concept definitionとComponent instance dataを同じrowへ押し込みません。
-
-## Evidence semantics
-
-#175導入前のv1でも`verification_status`と`source_ids`を保持します。
-
-- unknown
-- source_bound
-- verified
-- rejected
-
-`source_bound` / `verified` は空の`source_ids`では保存・model validationできません。source不明propertyをverifiedへ昇格させません。
-
-#175ではこの粗いsource bindingをfield/claim-level EvidenceBindingへ拡張します。v1の`source_ids`を「entity全体が正しい」という意味にはしません。
+<a id="evidence-semantics"></a>
+`verification_status` は `unknown`、`source_bound`、`verified`、`rejected`。`source_bound` と `verified` には `source_ids` が必須です。v1の出典は登録項目と資料の対応を示します。個々の属性や主張をどの根拠が支えるかは、#175 の `EvidenceBinding` で扱います。
 
 ## API
-
-全routeでRuleSetを明示します。
 
 ```http
 GET /api/games/{slug}/component-sets?rule_set_id=...
@@ -171,60 +54,19 @@ GET /api/games/{slug}/components?rule_set_id=...&component_set_id=...&kind=...
 GET /api/games/{slug}/components/{component_id}?rule_set_id=...
 ```
 
-Catalog未登録時はlist/set APIを`not_available`でfail-closedにし、legacy keywordやLLMからcomponentを推測生成しません。
+3経路とも `rule_set_id` を指定します。カタログ未登録の版では一覧と集合を `not_available` として返します。画面は登録状況に合わせて表示します（#176）。
 
-## Required generic fixtures
-
-v1 contract testは最低限:
-
-1. card-centric: enum + integer + concept_ref
-2. tile-centric: numeric property
-3. dice/token-centric: component_ref + many cardinality
-
-を同じmodelで検証します。
+<a id="required-generic-fixtures"></a>
+同じモデルで、カード（列挙値・整数・概念参照）、タイル（数値）、ダイスやトークン（構成物への複数参照）を表現します。
 
 ## PostgreSQL
 
-Migration: `backend/app/db/migrations/014_component_catalog.sql`
+<a id="migration--cleanup"></a>
+[移行 014](../backend/app/db/migrations/014_component_catalog.sql) は既存のゲーム・ルール・用語・画面に手を入れず、構成物テーブルを追加します。構成物はカタログに書き、旧 `structured_data.mechanics` とは分けます。出典付きデータの投入は #178 で扱います。
 
-主要tables:
+テーブルは `component_catalogs`、`component_sets`、`component_property_definitions`、`components`、`component_properties`、`component_abilities` と、概念・ルールを結ぶ上記4表です。全表で行レベルセキュリティ（RLS）を有効にし、サーバー側のサービスから読みます。
 
-- component_catalogs
-- component_sets
-- component_property_definitions
-- components
-- component_properties
-- component_abilities
-- component_concepts
-- component_rule_nodes
-- component_ability_concepts
-- component_ability_rule_nodes
-
-全tableはRLSを有効化し、server-side service pathから読みます。public clientへ暗黙read policyを追加しません。
-
-## Migration / cleanup
-
-014はadditive migrationです。既存Game / Rule Graph / Concept / UIを変更せず導入できます。
-
-- legacy `structured_data.mechanics`へComponentをdual-writeしない
-- game-specific component tableを増やさない
-- component data未登録ゲームは既存UIを変更しない
-- UIは#176でComponent Catalog availabilityを見て段階導入する
-- data ingestionは#178でevidence-gated workflowへ一般化する
-
-## Standards
-
-- W3C SKOS Reference: https://www.w3.org/TR/skos-reference/
-- W3C PROV-O: https://www.w3.org/TR/prov-o/
-- W3C SHACL: https://www.w3.org/TR/shacl/
-
-## Related
-
-- #148 Ontology v2
-- #149 Rule Graph
-- #150 Concept taxonomy
-- #173 Component Catalog
-- #174 RuleSet identity
-- #175 Claim/Evidence Binding
-- #176 Components UI
-- #178 component ingestion
+<a id="standards"></a>
+<a id="related"></a>
+- 原典：[SKOS](https://www.w3.org/TR/skos-reference/)、[PROV-O](https://www.w3.org/TR/prov-o/)、[SHACL](https://www.w3.org/TR/shacl/)。
+- 関連仕様：全体設計 #148、ルールグラフ #149、概念分類 #150、構成物カタログ #173。
