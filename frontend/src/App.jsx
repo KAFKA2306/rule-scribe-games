@@ -30,10 +30,18 @@ function comparisonPlayers(game) {
   return game.min_players === game.max_players ? `${game.min_players}人` : `${game.min_players}-${game.max_players}人`
 }
 
-function comparisonPlayTime(game) {
+function comparisonPlayTimeRange(game) {
   const minimum = game.play_time_min_minutes
   const maximum = game.play_time_max_minutes
-  if (Number.isFinite(minimum) && minimum > 0 && Number.isFinite(maximum) && maximum >= minimum) {
+  return Number.isFinite(minimum) && minimum > 0 && Number.isFinite(maximum) && maximum >= minimum
+    ? [minimum, maximum]
+    : null
+}
+
+function comparisonPlayTime(game) {
+  const range = comparisonPlayTimeRange(game)
+  if (range) {
+    const [minimum, maximum] = range
     return minimum === maximum ? `${minimum}分` : `${minimum}-${maximum}分`
   }
   return Number.isFinite(game.play_time) && game.play_time > 0 ? `${game.play_time}分` : '不明'
@@ -54,10 +62,16 @@ function comparisonPlayersEvidence(game) {
 }
 
 function comparisonPlayTimeEvidence(game) {
-  const minimum = comparisonFieldEvidence(game, 'play_time_min_minutes', game.play_time_min_minutes)
-  const maximum = comparisonFieldEvidence(game, 'play_time_max_minutes', game.play_time_max_minutes)
-  if (minimum && maximum) return minimum
-  return comparisonFieldEvidence(game, 'play_time', game.play_time)
+  const range = comparisonPlayTimeRange(game)
+  if (range) {
+    const [minimum, maximum] = range
+    const lower = comparisonFieldEvidence(game, 'play_time_min_minutes', minimum)
+    const upper = comparisonFieldEvidence(game, 'play_time_max_minutes', maximum)
+    return lower && upper ? lower : null
+  }
+  return Number.isFinite(game.play_time) && game.play_time > 0
+    ? comparisonFieldEvidence(game, 'play_time', game.play_time)
+    : null
 }
 
 function ComparisonEvidence({ evidence, ariaLabel }) {
