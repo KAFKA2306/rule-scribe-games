@@ -1,60 +1,40 @@
-# Canonical Game Identity Contract
+# ゲームと版を見分ける
 
-Issue: #90
+同じ作品の日本語版と英語版は、作品を共有し、版とルールを分けます。逆に、同じ題名でも確認済みの作品IDが異なれば、別作品です。この区別で、検索名やURLを変えても手元の版に合ったルールを開けます。[設計の経緯 #90](https://github.com/KAFKA2306/rule-scribe-games/issues/90)
 
-## Identity levels
+<a id="identity-levels"></a>\n<a id="names-and-urls"></a>
+## 作品・版・検索名を分ける
 
-`game_works` represents the abstract game/work. `games` remains the concrete edition record used by existing URLs and foreign keys. A work can therefore have multiple editions without mixing their rule content.
+| 何を指すか | 保存先 |
+| --- | --- |
+| 作品 | `game_works`。BoardGameGeekの作品ID（thing ID）は `game_works.bgg_id` |
+| 版 | `games`。既存URLと参照先の単位。作品は `games.work_id`、BoardGameGeekの版IDは `games.bgg_version_id` |
+| 表示名・検索名 | `game_title_aliases`。既存の `title`、`title_ja`、`title_en` も収録 |
+| 過去のURL | `game_slug_aliases`。`games.slug` を変更すると、旧slugを同じ版の別名として自動で確保 |
 
-Stable external identity is explicit:
+作品名、翻訳名、slug、出版社、発売年、言語は一致候補を探す手がかりです。同一性の確定には、作品または版に対応する根拠を使います。別の版が確保した旧slugは、その版への参照として残ります。
 
-- `game_works.bgg_id`: BoardGameGeek boardgame/thing ID (work-level evidence).
-- `games.bgg_version_id`: BoardGameGeek version ID (edition-level evidence).
-- `games.work_id`: explicit work membership.
+<a id="duplicate-handling"></a>
+## 一致候補を判定する
 
-A title, localized title, slug, publisher, year, or language is never sufficient by itself to merge records.
+1. 検証済みの版IDが一致すれば、同じ版。
+2. 検証済みの作品IDが一致すれば、同じ作品。版は版の根拠で別に照合する。
+3. 検証済みの作品IDが異なれば、別作品。
+4. 題名や別名だけが似ていれば `needs_review`。正規化した題名の衝突は `game_identity_duplicate_candidates` に出る。
 
-## Legacy migration rule
+<a id="edition-metadata"></a>
+<a id="source-provenance"></a>
+## 版の情報とルールの鮮度を読む
 
-Every existing `games` row becomes its own distinct `game_works` row using the same UUID. This deliberately produces false-positive duplicate candidates instead of destructive false merges. Existing BGG work IDs are backfilled only when a numeric ID is already present in the stored `bgg_url`; missing IDs remain missing.
+版は `edition_label`、`language_code`、`publisher`、`bgg_version_id` を持てます。同一性の状態は `identity_status`（`unverified`、`verified`、`needs_review`）です。
 
-No legacy row is deleted or merged by the migration.
+`source_revision` は観測した資料の版、`generated_from_source_revision` は生成時に使った版です。`game_generation_freshness` は両者が一致すれば現行、異なれば `stale`、照合に必要な根拠が欠ければ不明と示します。
 
-## Edition metadata
+<a id="legacy-migration-rule"></a>
+<a id="audit"></a>
+<a id="names-and-urls"></a>
+## 既存データの移行
 
-The edition record can carry:
+[移行SQL](../backend/app/db/migrations/003_canonical_game_identity.sql)は、既存の `games` の各行に同じUUIDで別々の作品を作ります。既存の行とURLを保ち、同じ作品らしい行は審査候補に回します。既存の `bgg_url` に数値IDがある場合だけ作品IDを補います。
 
-- `edition_label`
-- `language_code`
-- `publisher`
-- `bgg_version_id`
-- `source_revision`
-- `generated_from_source_revision`
-- `identity_status`: `unverified`, `verified`, or `needs_review`
-
-`game_generation_freshness` reports whether generated content is current, stale, or lacks revision evidence.
-
-## Names and URLs
-
-`game_title_aliases` stores display/search names separately from identity. Existing `title`, `title_ja`, and `title_en` are backfilled as aliases.
-
-`game_slug_aliases` is URL history. Changing `games.slug` automatically reserves the old slug for the same game, so an old public URL can still resolve to the canonical edition. A slug already reserved by another game's alias cannot be reused.
-
-## Duplicate handling
-
-`game_identity_duplicate_candidates` surfaces normalized-title collisions for review. It is an audit queue, not an automatic merge list.
-
-Resolution order:
-
-1. Exact verified edition external ID -> same edition.
-2. Exact verified work external ID -> same work, but editions remain separate unless edition identity is also proven.
-3. Conflicting verified work IDs -> distinct works.
-4. Title/alias similarity without stable external evidence -> `needs_review`; never merge automatically.
-
-## Source provenance
-
-`source_revision` identifies the currently observed upstream revision. `generated_from_source_revision` records which revision produced the current generated rules. A mismatch is `stale`; missing evidence remains explicitly unknown.
-
-## Audit
-
-`game_identity_audit_summary` reports total games, total works, BGG coverage, missing language/source revision, and duplicate-title groups. Production migration acceptance requires row-count preservation and review of this summary plus duplicate candidates.
+本番移行では元の行数を保ち、`game_identity_audit_summary` の版・作品の件数、BGG IDの収録、言語・資料版の欠損、同名グループを重複候補とともに確認します。
