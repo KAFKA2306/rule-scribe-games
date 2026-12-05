@@ -52,18 +52,33 @@ function comparisonFieldEvidence(game, fieldPath, currentValue) {
   return evidence
 }
 
-function comparisonPlayersEvidence(game) {
-  const minimum = comparisonFieldEvidence(game, 'min_players', game.min_players)
-  const maximum = comparisonFieldEvidence(game, 'max_players', game.max_players)
-  if (!minimum || !maximum) return null
-  return minimum
+function comparisonEvidenceForFields(game, fields) {
+  return fields.map((field) => comparisonFieldEvidence(game, field, game[field]))
+}
+
+function ComparisonEvidenceSource({ sourceUrl, ariaLabel, children }) {
+  if (!sourceUrl) return <div className="meta-item" aria-label={ariaLabel}>{children}</div>
+  return <a className="meta-item" aria-label={ariaLabel} href={sourceUrl} target="_blank" rel="noreferrer">{children}</a>
 }
 
 function ComparisonEvidence({ evidence, ariaLabel }) {
-  if (!evidence) return <div className="meta-item" aria-label={ariaLabel}>{UNVERIFIED_COMPARISON_EVIDENCE}</div>
-  const sourceUrl = evidence.sources?.find((source) => source.url)?.url
-  if (!sourceUrl) return <div className="meta-item" aria-label={ariaLabel}>根拠あり</div>
-  return <a className="meta-item" aria-label={ariaLabel} href={sourceUrl} target="_blank" rel="noreferrer">根拠あり</a>
+  const claims = Array.isArray(evidence) ? evidence : [evidence]
+  if (!claims.length || claims.some((claim) => !claim)) {
+    return <div className="meta-item" aria-label={ariaLabel}>{UNVERIFIED_COMPARISON_EVIDENCE}</div>
+  }
+
+  const sourceGroups = claims.map((claim) => (claim.sources || []).map((source) => source.url).filter(Boolean))
+  const sharedUrl = sourceGroups[0].find((url) => sourceGroups.every((sources) => sources.includes(url)))
+  if (sharedUrl || sourceGroups.length === 1 || sourceGroups.every((sources) => !sources.length)) {
+    return <ComparisonEvidenceSource sourceUrl={sharedUrl} ariaLabel={ariaLabel}>根拠あり</ComparisonEvidenceSource>
+  }
+
+  return (
+    <>
+      <ComparisonEvidenceSource sourceUrl={sourceGroups[0][0]} ariaLabel={ariaLabel + '（下限）'}>下限の根拠</ComparisonEvidenceSource>
+      <ComparisonEvidenceSource sourceUrl={sourceGroups[1][0]} ariaLabel={ariaLabel + '（上限）'}>上限の根拠</ComparisonEvidenceSource>
+    </>
+  )
 }
 
 function directoryTrustLabel(game) {
@@ -319,10 +334,9 @@ function App() {
 
         <div className="battle-grid">
           {compareList.map((game) => {
-            const playersEvidence = comparisonPlayersEvidence(game)
+            const playersEvidence = comparisonEvidenceForFields(game, ['min_players', 'max_players'])
             const playTimeFields = comparisonPlayTimeFields(game)
-            const playTimeSources = playTimeFields.map((field) => comparisonFieldEvidence(game, field, game[field]))
-            const playTimeEvidence = playTimeSources.every(Boolean) ? playTimeSources[0] : null
+            const playTimeEvidence = comparisonEvidenceForFields(game, playTimeFields)
             const mechanicsEvidence = game.metadata_evidence?.['structured_data.mechanics']?.status === 'supported'
               ? game.metadata_evidence['structured_data.mechanics']
               : null
