@@ -2,17 +2,9 @@
 
 ## Purpose
 
-Ontology v2のRule / Component / metadataを、source URL単位ではなく**claim/field単位**で根拠へ結び付けるcanonical provenance contractです。
+ルールや対象年齢など、画面に出す**一つひとつの記述**に、その記述を支える出典を結び付けます。公式ルールブックへのリンクがあっても、その本がすべての記述を裏付けるわけではありません。たとえば、対象年齢を確認したページを、ゲームの終了条件の根拠には使いません。
 
-```text
-RuleSet
-  └─ Claim -> concrete target
-       └─ EvidenceBinding
-            ├─ EvidenceSource
-            └─ optional SourceLocator
-```
-
-Sourceがpublisher公式であることと、特定claimがそのsourceに支持されていることを同一状態として扱いません。
+`RuleSet` が版と言語を区別し、`Claim` がその版についての一つの記述を表します。`EvidenceBinding` は、出典がその記述を支持するか、反証するかなどを記録します。ページや節を特定できる場合は、その位置も残します。
 
 ## Canonical entities
 
