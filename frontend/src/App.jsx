@@ -30,21 +30,19 @@ function comparisonPlayers(game) {
   return game.min_players === game.max_players ? `${game.min_players}人` : `${game.min_players}-${game.max_players}人`
 }
 
-function comparisonPlayTimeRange(game) {
+function comparisonPlayTimeFields(game) {
   const minimum = game.play_time_min_minutes
   const maximum = game.play_time_max_minutes
-  return Number.isFinite(minimum) && minimum > 0 && Number.isFinite(maximum) && maximum >= minimum
-    ? [minimum, maximum]
-    : null
+  if (Number.isFinite(minimum) && minimum > 0 && Number.isFinite(maximum) && maximum >= minimum) {
+    return ['play_time_min_minutes', 'play_time_max_minutes']
+  }
+  return Number.isFinite(game.play_time) && game.play_time > 0 ? ['play_time'] : []
 }
 
-function comparisonPlayTime(game) {
-  const range = comparisonPlayTimeRange(game)
-  if (range) {
-    const [minimum, maximum] = range
-    return minimum === maximum ? `${minimum}分` : `${minimum}-${maximum}分`
-  }
-  return Number.isFinite(game.play_time) && game.play_time > 0 ? `${game.play_time}分` : '不明'
+function comparisonPlayTime(game, fields = comparisonPlayTimeFields(game)) {
+  const [minimum, maximum = minimum] = fields.map((field) => game[field])
+  if (minimum === undefined) return '不明'
+  return minimum === maximum ? `${minimum}分` : `${minimum}-${maximum}分`
 }
 
 function comparisonFieldEvidence(game, fieldPath, currentValue) {
@@ -59,19 +57,6 @@ function comparisonPlayersEvidence(game) {
   const maximum = comparisonFieldEvidence(game, 'max_players', game.max_players)
   if (!minimum || !maximum) return null
   return minimum
-}
-
-function comparisonPlayTimeEvidence(game) {
-  const range = comparisonPlayTimeRange(game)
-  if (range) {
-    const [minimum, maximum] = range
-    const lower = comparisonFieldEvidence(game, 'play_time_min_minutes', minimum)
-    const upper = comparisonFieldEvidence(game, 'play_time_max_minutes', maximum)
-    return lower && upper ? lower : null
-  }
-  return Number.isFinite(game.play_time) && game.play_time > 0
-    ? comparisonFieldEvidence(game, 'play_time', game.play_time)
-    : null
 }
 
 function ComparisonEvidence({ evidence, ariaLabel }) {
@@ -335,7 +320,9 @@ function App() {
         <div className="battle-grid">
           {compareList.map((game) => {
             const playersEvidence = comparisonPlayersEvidence(game)
-            const playTimeEvidence = comparisonPlayTimeEvidence(game)
+            const playTimeFields = comparisonPlayTimeFields(game)
+            const playTimeSources = playTimeFields.map((field) => comparisonFieldEvidence(game, field, game[field]))
+            const playTimeEvidence = playTimeSources.every(Boolean) ? playTimeSources[0] : null
             const mechanicsEvidence = game.metadata_evidence?.['structured_data.mechanics']?.status === 'supported'
               ? game.metadata_evidence['structured_data.mechanics']
               : null
@@ -363,7 +350,7 @@ function App() {
                     </div>
                     <div className="pro-stat-card">
                       <div className="pro-stat-label">時間</div>
-                      <div className="pro-stat-value comparison-stat">{comparisonPlayTime(game)}</div>
+                      <div className="pro-stat-value comparison-stat">{comparisonPlayTime(game, playTimeFields)}</div>
                       <ComparisonEvidence evidence={playTimeEvidence} ariaLabel="時間の根拠" />
                     </div>
                   </div>
