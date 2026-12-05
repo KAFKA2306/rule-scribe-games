@@ -1,5 +1,7 @@
 # AGENTS.md
 
+共通の作業規約は [Kafstyler](https://github.com/KAFKA2306/kafstyler/blob/main/AGENTS.md) を参照する。
+
 このrepositoryでは、過去チャットや長いIssue履歴を前提にしない。短いコンテキストでも、current stateから安全に再開できることを優先する。
 
 ## 最初に確認する順序
@@ -42,26 +44,14 @@
 - 既存の画像保存・配信経路を使い、ゲーム固有のone-off生成scriptや別の画像truth storeを作らない。
 - `og:image` 等の代表画像へ使う場合は、既存の画像品質・rights/provenance・indexability contractを満たすものだけにする。
 
-## 実装と検証
+## 実装と公開
 
 `Taskfile.yml` と既存schema/validator/generatorを優先する。ゲーム固有の事実は既存schemaで表現できる限りstructured dataへ入れ、専用処理を作らない。
 
-変更は可能な範囲で次まで完了する。
-
-`targeted validation/test → change/merge → main read-back → production release → public read-back`
-
-GitHub Actions CIはmerge gateとして運用しない。必要なvalidation/testは変更対象に対して明示的に実行する。production releaseとpublic read-backはCD・release verification・実環境確認で扱い、merge可否をCI待ちにしない。
+公開は既存の配布経路を使う。GitHub Actions CIはmerge gateとして運用しない。
 
 ## コンテキスト節約
 
 最初からrepository全体、全Issue、全履歴を読まない。上の開始順序で必要最小限を取得し、未解決の曖昧さがある場合だけ範囲を広げる。
 
-同じ修正が繰り返される原因を見つけたら、その場のpatchではなく既存の `AGENTS.md`、schema、test、canonical docsの最小authorityへ統合する。新しい管理層は作らない。
-
-## Outcome-first task interpretation (Altitude / Depth / Range / Speed)
-
-- **Altitude:** Interpret a task as a verifiable user outcome, not only the named intermediate step. Infer the smallest justified acceptance criteria from the request and current repository state; do not silently expand scope or override explicit instructions.
-- **Depth:** Use primary/current evidence and real domain tools and methods. Verify the actual postcondition independently of agent self-report, preferably on the exact changed revision or target runtime.
-- **Range:** Combine code, data, tests, runtime/UI, and domain expertise when that materially improves the outcome, while respecting canonical owners and avoiding duplicate systems.
-- **Speed:** Complete authorized read-only and reversible work through implementation, focused checks, and read-back without unnecessary approval loops. Bound retries and stop at the proven outcome.
-- These principles never bypass repository-specific security, privacy, permission, publication, spending, destructive-action, or release boundaries. State verified results and any remaining `UNVERIFIED` layers.
+同じ修正が繰り返される原因を見つけたら、その場のpatchではなく既存の `AGENTS.md`、schema、canonical docsの最小authorityへ統合する。新しい管理層は作らない。
