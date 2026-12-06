@@ -1,84 +1,19 @@
-# System Diagrams
+# ゲームを探してルールを読むまで
 
-## Search & Metadata Generation Flow
+[ボドゲのミカタ](https://bodoge-no-mikata.vercel.app/)では、登録済みのゲームを探す経路と、根拠資料をそろえてゲームを登録する経路を分けています。検索結果が空でも、その場で新しいゲームデータは作りません。
 
-This diagram illustrates the flow of a user search request, specifically focusing on the interaction between the Frontend, Backend, and Gemini API, including the "Crash Only" behavior when limits are hit.
+<a id="search--metadata-generation-flow"></a>
+## 探す：作品名から、版と根拠にたどる
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant FE as Frontend App.jsx
-    participant API as Vercel API main.py
-    participant DB as Supabase
-    participant AI as Gemini API
+**Reactの画面 → FastAPIの公開API → 登録済みのゲーム・ルール・出典**
 
-    User->>FE: Enters specific game name e.g., "Catan"
-    FE->>API: POST /api/search query="Catan", generate=true
-    activate API
-    
-    API->>DB: Search existing games
-    DB-->>API: Return matches or empty
-    
-    rect rgb(255, 240, 240)
-        note right of API: Metadata Generation CRASH ONLY MODE
-        API->>AI: generate_metadata query
-        activate AI
-        
-        alt Success Process < 8s
-            AI-->>API: JSON Response Title, Summary, Rules
-            deactivate AI
-            API->>DB: Upsert Game Data
-            DB-->>API: Success
-            API-->>FE: Return Game List
-            FE-->>User: Display Game Cards
-        else Failure: 503 Service Unavailable REAL
-            activate AI
-            AI--xAPI: 503 Service Unavailable
-            deactivate AI
-            note right of API: NO FALLBACK / NO RETRY
-            API--xFE: 500 Internal Server Error Raw Stack Trace
-            FE--xUser: Error Banner No recovery
-        else Failure: Timeout Vercel Limit > 10s DANGER
-            activate AI
-            AI-->>API: Processing... >10.0s
-            deactivate AI
-            note right of API: Vercel HARD TIMEOUT Process Killed
-            API--xFE: 504 Gateway Timeout or Connection Reset
-            FE--xUser: INFINITE LOADING Hang - No finally block
-        end
-    end
-    deactivate API
-```
+一覧と絞り込みは `GET /api/games`、名前検索の入口は `GET /api/search` です。[公開APIの定義](../backend/app/routers/games.py)には、ゲーム詳細、ルールセット、出典を読む経路があります。作品を選んだあとは、手元の版に合うルールと、その記述を支える資料を確認できます。
 
-## Component Architecture
+<a id="component-architecture"></a>
+## 登録する：出典をそろえてから公開する
 
-```mermaid
-graph TD
-    User[User Browser]
-    
-    subgraph Frontend [React Frontend]
-        App[App.jsx]
-        Search[Search Form]
-        Grid[Game Grid]
-        API_Lib[lib/api.js]
-    end
-    
-    subgraph Backend [FastAPI / Python]
-        Main[main.py]
-        Service[game_service.py]
-        GeminiClient[core/gemini.py]
-    end
-    
-    Ext_AI[Google Gemini API]
-    Ext_DB[Supabase PostgreSQL]
+**公式資料 → `data/curated-games/<slug>.json` → main → 公開カタログ**
 
-    User --> Search
-    Search --> App
-    App --> API_Lib
-    API_Lib -->|HTTP Request| Main
-    
-    Main --> Service
-    Service -->|Read/Write| Ext_DB
-    Service -->|Generate Content| GeminiClient
-    GeminiClient -->|REST API| Ext_AI
-```
+作品が同じでも、版・言語・プラットフォームが違えばルールを分けます。登録と更新は[ゲーム追加ガイド](CURATED_GAME_FAST_PATH.md)、ルールと出典の関係は[記述と出典の仕様](CLAIM_EVIDENCE_V1.md)を参照してください。
+
+検索時にGeminiで生成してDBへ保存する案と、その失敗時の挙動は[旧構成図](https://github.com/KAFKA2306/rule-scribe-games/blob/0fa688eaf87d815237b3341bcff9e67e94b2d0f5/docs/diagrams.md)に残しています。
