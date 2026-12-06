@@ -1,76 +1,29 @@
-# 競合ユーザージャーニー監査
+# 遊ぶまでのどこで迷うか
 
-更新日: 2026-08-21
+ボドゲのミカタは、人数と時間に合うゲームを見つけ、遊ぶ1本を決め、ルールを覚え、プレイ中の疑問を解くためのサイトです。載せた情報の量ではなく、それぞれの用事が済んだかで改善を判断します。
 
-## 目的
+<a id="目的"></a>
+<a id="競争相手はサービスではなくユーザーの用事で定義する"></a>
+<a id="現在確認できる実装"></a>
+## 2026年8月21日時点の比較
 
-ボドゲのミカタを「情報量の多いボードゲームDB」にするのではなく、ユーザーが **Find → Decide → Learn → Ask** を短時間で完了できるプロダクトとして改善するための監査基準。
+| 用事 | 代わりに使うもの | 当時のボドゲのミカタ |
+| --- | --- | --- |
+| 探す（Find） | BoardGameGeekなどのカタログ | 名前・人数・時間・戦略ティアで検索し、並び順と条件をURLに保存。差は小さい |
+| 選ぶ（Decide） | カタログ、推薦サービス | 最大3本の人数・時間・概要・仕組みを比較。差は中程度 |
+| 覚える（Learn） | 公式ルールブック、チュートリアル | 30秒概要、QuickRules、準備・流れ・終了、詳細ルールと図解。差は中程度 |
+| 確かめる（Ask） | 公式FAQ・訂正、ルールブック内検索 | 根拠付きのルール検索は[PR #362](https://github.com/KAFKA2306/rule-scribe-games/pull/362)で初期版に着手 |
 
-## 競争相手はサービスではなくユーザーの用事で定義する
+<a id="最優先の未完了journey-ask"></a>
+<a id="必須trust-contract"></a>
+<a id="mvp-acceptance-criteria"></a>
+## プレイ中の疑問に答える条件
 
-| Journey | ユーザーの用事 | 代表的な代替 | 現在のボドゲのミカタ | Gap |
-| --- | --- | --- | --- | --- |
-| Find | 人数・時間・名前などから候補を探す | BoardGameGeek等のcatalog/search | `q`, players, time, tier, sort のserver-side directory検索 | 小 |
-| Decide | 候補を並べて今遊ぶ1本を決める | catalog/recommendation tools | 最大3件の比較、人数・時間・概要・mechanics | 中 |
-| Learn | 選んだゲームを実際に始められる状態になる | 公式rulebook、tutorial services | 30秒概要、QuickRules、準備・流れ・終了、詳細ルール、図解 | 中 |
-| Ask | プレイ中の具体的な疑問を、そのゲームの根拠付き回答へ解決する | 公式FAQ/errata、rulebook検索、Web検索 | PR #362でevidence-backed Rule Askの最初のvertical sliceを実装中 | **実装中** |
+カードを使える時点、同点の扱い、4人のときだけ変わる処理、終了判定、FAQで変わった裁定を、ゲームページから調べられるようにします。答えは選んだゲームの確認済み資料だけに基づき、公式本文と要約を区別します。ゲームと版の識別子、根拠箇所、URL、資料の種類、分かる場合は版・日付、確認状態を保ちます。根拠が足りない場合の答えは「確認できない」です。初期案は外部LLMやAPIを足さず、確認済みルールガイドを使う構成でした。
 
-## 現在確認できる実装
+当時の合格ラインは、確認済みの1作品以上で、スマートフォンから質問して根拠まで開けること。準備、手番、できる行動、得点・終了、例外の代表例と、回答できない場合を対象にしていました。
 
-Directory (`frontend/src/App.jsx`) は検索、人数、時間、戦略tier、sortをURL stateと同期し、APIへserver-side queryとして送る。最大3ゲームを選び比較画面へ進める。
+<a id="今は作らないもの"></a>
+## 改善の優先順位
 
-Game page (`frontend/src/pages/GamePage.jsx`) は基本情報、30秒概要、QuickRules、詳細ルール、準備・流れ・終了、戦略、レビュー、関連ゲーム、図解、source/trust情報を持つ。
-
-AskはPR #362で、reviewed curated rule guideを回答authorityとするfail-closedな最初のvertical sliceを実装中。外部LLM/APIは追加しない。
-
-## 最優先の未完了journey: Ask
-
-### Job
-
-プレイ中のユーザーが、例えば次のような疑問を持ったときにゲームページから離れず解決できること。
-
-- このカード/効果はいつ発動するか
-- 同点ならどう処理するか
-- 4人時だけ変わる処理は何か
-- 終了条件を満たしたのはいつ判定するか
-- FAQ/errataで本文から裁定が変わっていないか
-
-### 必須trust contract
-
-Askは自由生成チャットを先に置かない。回答可能範囲はcanonical game identityと、そのゲームへ紐付いた確認済みsource/evidenceに限定する。
-
-最低限、回答には以下を保持する。
-
-- game slug / canonical identity
-- answer text（公式本文と要約を区別）
-- evidence target（rule/FAQ/errataの該当箇所）
-- source URL
-- source type
-- source revision/version/date（取得可能な場合）
-- review/verification state
-
-十分な根拠がない場合は推測せず「確認できない」と返す。
-
-### MVP acceptance criteria
-
-1. verified curated gameを1作品以上選び、ゲームページから自然言語または定型質問でrule questionを入力できる。
-2. 回答はそのゲームのcanonical evidenceだけから取得される。他ゲームのrecordを横断混入しない。
-3. 回答から該当するrule/FAQ/errata evidenceへ直接辿れる。
-4. evidence不足時はfail-closedする。
-5. 少なくとも setup / turn flow / legal action / scoring-or-end / exception の代表質問をregression testする。
-6. mobileでゲームページ→質問→回答→根拠確認まで完了できる。
-7. productionで同じcritical pathをread-backする。
-
-## 今は作らないもの
-
-- BGG規模の百科事典・community
-- オンライン対戦基盤
-- collection / play logging / score statistics の全面実装
-- source evidenceを持たない汎用AIチャット
-- recommendationのためだけの新しい独立サービス
-
-これらはFind → Decide → Learn → Askの完了率を直接改善する証拠が出るまで優先しない。
-
-## 計測
-
-閲覧数だけで評価しない。将来のjourney telemetryでは、少なくとも directory result → game detail、compare → selected game、game detail → Learn interaction、Ask submitted → evidence-backed answer / unresolved を区別する。Visitors/Pageviewsの正準履歴は Issue #361 のworklineと接続し、request countをVisitorsとして扱わない。
+百科事典、コミュニティ、オンライン対戦、コレクション・プレイ履歴・得点統計の全面実装、出典なしのAIチャット、独立した推薦サービスより、4つの用事の完了を優先します。改善を見るときは、検索結果から詳細、比較から1本の選択、詳細からルールの確認、質問から根拠付き回答または未解決、を分けます。閲覧者数とページ閲覧数の定義は[計測の記録 #361](https://github.com/KAFKA2306/rule-scribe-games/issues/361)に従い、リクエスト数を閲覧者数として扱いません。
