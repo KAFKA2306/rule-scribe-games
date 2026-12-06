@@ -1,100 +1,13 @@
-# SEO 戦略と実装ガイド
+# ゲームページを検索で見つけられるようにする
 
-本書は、**ボドゲのミカタ**におけるSEO（検索エンジン最適化）の現状と実装をまとめたドキュメントです。
+検索結果からゲームページを開いた人が、作品名・人数・時間・ルールを読めるようにします。サーバーが返すHTMLに、確認済みの版に対応した本文と、検索エンジンや共有先が読む情報を入れます。
 
-## 現在のステータス (2025-12-27更新)
+| 確かめたいこと | 見る場所 |
+| --- | --- |
+| ゲーム名、説明、ルール本文、正規URL、OGP、JSON-LD | [ゲームページのHTML生成](../backend/app/services/seo_renderer.py) |
+| 検索エンジンに知らせるページの一覧 | [公開サイトマップ](https://bodoge-no-mikata.vercel.app/sitemap.xml)と[生成処理](../backend/app/services/sitemap.py) |
+| 巡回の指示とサイトマップの参照先 | [robots.txt](../frontend/public/robots.txt) |
 
-### インデックス状況
+公開後は対象ページのHTMLを開き、Google Search Consoleの「URL検査」で登録状況を確認します。必要なら再クロールを依頼します。サイトマップへの掲載と検索結果への登録は別です。2025年12月27日の記録では、送信49ページに対し、登録はトップページ1件でした。
 
-| 項目 | 数 |
-| :--- | :--- |
-| サイトマップ送信 | 49ページ |
-| 実際のインデックス | 1ページ (トップページのみ) |
-
-### 実装状況
-
-| 機能 | ステータス |
-| :--- | :--- |
-| SSRメタ注入 | ✅ 動作中 |
-| **SSR本文注入** | ✅ **実装済み (NEW)** |
-| カノニカルURL | ✅ 正常 |
-| OGP | ✅ 正常 |
-| JSON-LD | ✅ 正常 |
-| XMLサイトマップ | ✅ 正常 |
-
----
-
-## SSR本文注入の実装 (2025-12-27)
-
-`seo_renderer.py` で `<body>` にゲームコンテンツを注入:
-
-```html
-<body>
-  <div id="root">
-    <article itemscope itemtype="https://schema.org/Game">
-      <h1 itemprop="name">カタン</h1>
-      <section>
-        <h2>3行でわかる要約</h2>
-        <p itemprop="description">...</p>
-      </section>
-      <section>
-        <h2>基本情報</h2>
-        <p>プレイ人数: 3-4人</p>
-        <p>プレイ時間: 75分</p>
-      </section>
-      <section>
-        <h2>ルール</h2>
-        <div itemprop="text">...</div>
-      </section>
-    </article>
-  </div>
-</body>
-```
-
----
-
-## 次のステップ
-
-1. Vercelにデプロイ
-2. 本番環境でHTMLを確認
-3. GSC URL検査で再クロールリクエスト
-4. インデックス状況を監視
-
----
-
-## 技術詳細
-
-### SSRファイル
-
-- [seo_renderer.py](file:///home/kafka/projects/rule-scribe-games/app/services/seo_renderer.py)
-
-### サイトマップ・robots.txt
-
-- [sitemap.py](file:///home/kafka/projects/rule-scribe-games/app/services/sitemap.py)
-- [robots.txt](file:///home/kafka/projects/rule-scribe-games/frontend/public/robots.txt)
-
----
-
-## note.com 連携戦略
-
-### 現状
-
-| 項目 | 値 |
-| :--- | :--- |
-| アカウント | [note.com/bodogenomikata](https://note.com/bodogenomikata) |
-| 投稿記事 | 2本 |
-| 自社リンク | プロフィール・記事内に設置済み |
-
-### SEO効果
-
-- **高ドメインパワー**: note.comは高DA（ドメインオーソリティ）
-- **nofollowリンク**: 直接SEO効果は限定的だが、間接効果あり
-- **SNS拡散**: 記事がX等でシェアされることで認知拡大
-- **検索流入**: note検索からの流入 → 自社サイト誘導
-
-### 記事一覧
-
-| ファイル | 内容 |
-| :--- | :--- |
-| [001_splendor.md](file:///home/kafka/projects/rule-scribe-games/articles/note/001_splendor.md) | 宝石の煌き紹介 |
-| [002_best3_time_thieves.md](file:///home/kafka/projects/rule-scribe-games/articles/note/002_best3_time_thieves.md) | 週末おすすめ3選 |
+[ボドゲのミカタのnote](https://note.com/bodogenomikata)は、ゲーム紹介から本体へ案内する入口です。
