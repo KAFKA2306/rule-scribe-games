@@ -1,8 +1,8 @@
-# Presentation Projection v1
+# 版と出典をそろえてルールを表示する
 
-## Purpose
+<a id="purpose"></a>
 
-UI用の表示文を第二のtruth storeとして保存せず、Ontology v2のcanonical dataから**read-timeで決定論的に生成**する契約です。
+**同じ版の確認済みルールから、手順・用語集・検索向けデータを作る。** Presentation Projection v1は、選んだルールセット（`RuleSet`）の根拠を読み出すたびに照合します。表示文を別に保存しないため、根拠付きのルールが変われば、次の読み出しから表示も変わります。
 
 ```text
 Game
@@ -15,17 +15,15 @@ Game
    UI / SEO / JSON-LD adapter
 ```
 
-## Core rules
+<a id="core-rules"></a>
 
-- `rule_set_id` は必須。複数版・BGA版・物理版を暗黙選択しない。
-- ProjectionはDBへ保存しない。canonical Rule/Concept更新を次回readへ即反映する。
-- Rule truthは `Claim.lifecycle_status=accepted` かつ `supports` が存在し、`contradicts` が無い場合だけ採用する。
-- Claimの `normalized_payload.statement` と現在の `RuleNode.normalized_statement` が完全一致しない場合、そのevidenceはstaleとして採用しない。
-- 同じRuleNodeに複数のaccepted/supported Claimが存在する場合、claim ID順に現在のRuleNode statementと一致するClaimを選ぶ。古いClaimが先にあっても現行Claimを隠さない。
-- `verification_status`、source URL、publisher identityだけではRuleをverified表示へ昇格させない。
-- `variant` RuleNodeをbase Quick Rulesへ混ぜない。variantは明示的なderived/variant RuleSetを選択して扱う。
-- unknown / unsupported / stale / contested contentを補完生成しない。
-- legacy `structured_data` をcanonical Projectionの入力にしない。
+## 表示するルールの条件
+
+1. `rule_set_id` で対象の版を指定します。物理版やBGA版を自動で選びません。基本ルールに `variant` を混ぜず、派生・バリアント版は別のルールセットを明示します。
+2. `Claim.lifecycle_status=accepted` で、根拠の関係に `supports` があり、`contradicts` がない記述を採用します。`verification_status`、出典URL、出版社名だけでは確認済みにしません。
+3. `Claim.normalized_payload.statement` が現在の `RuleNode.normalized_statement` と完全に一致する記述だけ使います。該当する主張が複数あれば、claim ID順で最初の一致を選びます。古い記述が先にあっても、現在の記述を隠しません。
+
+不明・根拠不足・旧版・根拠が対立する情報は補わず、旧 `structured_data` も入力に使いません。
 
 ## API
 
@@ -66,17 +64,19 @@ QUICK RULESと同じcanonical ProjectedRuleをtype別に再投影する。同じ
 
 RuleSetに紐づかないgame-level glossaryだけを推測表示しない。
 
-### SYNOPSIS
+<a id="synopsis"></a>
+<a id="common-errors"></a>
+<a id="pro-tips"></a>
 
-v1ではcanonical synopsis claim contractが未定義のため `not_available`。
+### v1で表示できない項目
 
-### COMMON ERRORS
+| 欄 | `not_available` になる理由 |
+| --- | --- |
+| SYNOPSIS | 概要の根拠を結び付ける仕様が未定義 |
+| COMMON ERRORS | よくある間違いとルールを結ぶ仕組みが未実装 |
+| PRO TIPS | 助言・戦略と根拠を結ぶ仕組みが未実装 |
 
-v1ではcanonical misconception relation layerが未実装のため `not_available`。legacy `structured_data.rule_mistakes` をtruthへ昇格しない。
-
-### PRO TIPS
-
-v1ではcanonical Advice/Strategy layerが未実装のため `not_available`。legacy `structured_data.pro_tips` をtruthへ昇格しない。
+旧 `structured_data.rule_mistakes` と `structured_data.pro_tips` は代用しません。
 
 ## Evidence trace
 
