@@ -1,8 +1,9 @@
 # ゲームと版を見分ける
 
-同じ作品の日本語版と英語版は、作品を共有し、版とルールを分けます。逆に、同じ題名でも確認済みの作品IDが異なれば、別作品です。この区別で、検索名やURLを変えても手元の版に合ったルールを開けます。[設計の経緯 #90](https://github.com/KAFKA2306/rule-scribe-games/issues/90)
+**作品・版・名前は別です。** 同じ作品の日本語版と英語版は、検索では一つの作品として見つけ、ルールは手元の版を開きます。同じ題名でも確認済みの作品IDが異なれば別作品です。[設計の経緯 #90](https://github.com/KAFKA2306/rule-scribe-games/issues/90)
 
-<a id="identity-levels"></a>\n<a id="names-and-urls"></a>
+<a id="identity-levels"></a>
+<a id="names-and-urls"></a>
 ## 作品・版・検索名を分ける
 
 | 何を指すか | 保存先 |
@@ -12,7 +13,7 @@
 | 表示名・検索名 | `game_title_aliases`。既存の `title`、`title_ja`、`title_en` も収録 |
 | 過去のURL | `game_slug_aliases`。`games.slug` を変更すると、旧slugを同じ版の別名として自動で確保 |
 
-作品名、翻訳名、slug、出版社、発売年、言語は一致候補を探す手がかりです。同一性の確定には、作品または版に対応する根拠を使います。別の版が確保した旧slugは、その版への参照として残ります。
+作品名、翻訳名、slug、出版社、発売年、言語は候補を探す手がかりです。作品や版の一致は対応する根拠で確かめます。別の版がすでに持つ旧slugは、その版への参照として残します。
 
 <a id="duplicate-handling"></a>
 ## 一致候補を判定する
@@ -32,7 +33,6 @@
 
 <a id="legacy-migration-rule"></a>
 <a id="audit"></a>
-<a id="names-and-urls"></a>
 ## 既存データの移行
 
 [移行SQL](../backend/app/db/migrations/003_canonical_game_identity.sql)は、既存の `games` の各行に同じUUIDで別々の作品を作ります。既存の行とURLを保ち、同じ作品らしい行は審査候補に回します。既存の `bgg_url` に数値IDがある場合だけ作品IDを補います。
