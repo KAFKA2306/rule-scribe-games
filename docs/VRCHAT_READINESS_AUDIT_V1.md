@@ -1,86 +1,40 @@
-# VRChat Readiness Audit v1
+# VRChat移植の準備状況 v1
 
-Issue: https://github.com/KAFKA2306/rule-scribe-games/issues/185
+[Issue #185](https://github.com/KAFKA2306/rule-scribe-games/issues/185)
 
-## Purpose
+<a id="purpose"></a>
 
-This audit classifies every canonical RuleScribe game/RuleSet for the next VRMine porting step.
-It does **not** generate game rules, infer facts from prose, or mark a game playable merely because a
-title or component exists.
+## 何が揃えば移植に進めるか
 
-The machine-readable statuses are:
+VRMineで動かすためのルール、実行モジュール、素材の権利を版ごとに確認する。判定は正本の `RuleSet` ごとに1件。正本のルールセットがないゲームも `blocked` の1件を残す。
 
-- `ready`
-- `blocked`
-- `review-required`
-- `unsupported`
+<a id="readiness-decision"></a>
 
-The audit produces one record for each canonical RuleSet. A game with no canonical RuleSet still
-produces one blocked game-level record, so the catalog cannot disappear from the report simply
-because ontology data is incomplete.
+| 優先順 | 判定 | 条件 |
+| ---: | :--- | :--- |
+| 1 | `unsupported` | 版が無効・旧版、または実行環境が非対応と明示 |
+| 2 | `blocked` | データや実行環境が不足、または必須の機能が非対応 |
+| 3 | `review-required` | 根拠や権利の確認が必要、または必要機能が未確定 |
+| 4 | `ready` | 上の条件に該当しない |
 
-## Source-of-truth boundary
+`promotableToCatalog` は `readinessStatus == ready` と同じ。#184で `playable` に進めるのは `ready` のみ。
 
-The audit reads only existing canonical structures:
+<a id="source-of-truth-boundary"></a>
+<a id="rule-coverage"></a>
 
-- `GameDetail`
-- `RuleSet`
-- `RuleGraphReadResponse`
-- `ComponentCatalog` / component lists
-- the versioned #184 `module-bindings-v1.json`
-- the #183 deterministic manifest projector
+## ルールは版ごとに、項目単位の根拠から読む
 
-Legacy `structured_data.mechanics`, free-form rule text, title keywords, BGG categories, and LLM
-interpretation are not used to promote capabilities.
+`GameDetail`、`RuleSet`、`RuleGraphReadResponse`、`ComponentCatalog` と構成物一覧、#184の版付き `module-bindings-v1.json`、#183の決定論的なマニフェスト生成処理を使う。旧 `structured_data.mechanics`、自由記述、作品名やBGG分類、LLMの解釈から実行可否を決めない。
 
-Production execution uses `StrictVrchatReadinessAuditService`. The underlying traversal service is
-kept separate so catalog pagination/binding mechanics do not redefine evidence, runtime capability,
-or rights policy.
+版ごとに準備、進行（`phase` または `turn`）、行動、処理（`effect` または `conflict_resolution`）、終了、勝利の6項目を確認する。不足はデータ不足。既存の `RuleNode` は `source_bound` または `verified` で、該当項目の `evidence_ref` があるときに根拠として使う。文書URLや主張の参照だけでは項目を裏づけられない。#175の根拠移行が済んでいなければ `review-required` とする。
 
-## Rule coverage
+版をまたいで穴埋めしない。同じ言語・版・プラットフォームに複数の有効なルールセットがあれば `AMBIGUOUS_ACTIVE_RULESET_IDENTITY` とする。本番の `StrictVrchatReadinessAuditService` がこの判定を担い、カタログのページ送りとは分ける。
 
-Each RuleSet is independently checked for six runtime-critical dimensions:
+<a id="capability-requirements"></a>
 
-1. setup
-2. loop (`phase` and/or `turn`)
-3. action
-4. resolution (`effect` and/or `conflict_resolution`)
-5. game end
-6. win / victory
+## 実行機能は、必要と書かれたものだけを拾う
 
-Missing dimensions are data blockers. Under the strict production policy, an existing RuleNode only
-counts as evidence-backed when its verification state is `source_bound` or `verified` **and it has a
-field-level `evidence_ref`**. A `source_url` or claim reference alone is not enough to promote the
-node to evidence-backed status.
-
-This intentionally aligns the VRChat release gate with #175: source existence and claim support are
-different states. Until the field-level evidence migration is complete, affected records remain
-`review-required` rather than being silently promoted.
-
-RuleSets are never merged to fill one another's gaps. Multiple active RuleSets with the same
-language/edition/platform identity are reported as `AMBIGUOUS_ACTIVE_RULESET_IDENTITY` until the
-identity conflict is resolved.
-
-## Capability requirements
-
-The v1 runtime capabilities are the exact #183 manifest capabilities:
-
-- turn-based
-- simultaneous
-- hidden-information
-- deck
-- dice
-- tokens
-- board
-- score
-- timer
-- realtime
-- dexterity
-
-A capability becomes `required` or `not-required` only when a source-bound/verified RuleNode with a
-field-level `evidence_ref` explicitly declares it in `metadata.vrchat_capabilities`.
-
-Examples:
+#183の対象は `turn-based`、`simultaneous`、`hidden-information`、`deck`、`dice`、`tokens`、`board`、`score`、`timer`、`realtime`、`dexterity`。項目単位で根拠が付いた `source_bound` または `verified` の `RuleNode` が、`metadata.vrchat_capabilities` に明示した場合だけ `required` または `not-required` とする。
 
 ```json
 {
@@ -92,101 +46,39 @@ Examples:
 }
 ```
 
-Component kind is descriptive evidence about the physical game contents; it is **not** a runtime
-requirement by itself. In particular:
+カードだけでは山札・シャッフル・ドロー、タイルだけでは盤面状態、人形やマーカーだけでは汎用トークン、勝利条件だけでは数値スコアを必要とする根拠にならない。明示された条件同士が矛盾すれば根拠不足。根拠がなければ `unknown` とする。
 
-- the presence of cards does not prove that VRMine needs deck/shuffle/draw semantics;
-- tiles do not automatically imply a board-state engine;
-- figures/markers do not automatically imply generic token semantics;
-- a victory node does not automatically imply a numeric score system.
+<a id="component-completeness"></a>
 
-Conflicting explicit declarations are not resolved by precedence; they become evidence blockers.
-Anything without explicit verified capability evidence remains `unknown`.
+構成物の全件掲載を証明する項目は現行v1にないため、カタログがあっても `COMPONENT_COMPLETENESS_UNKNOWN`。#178で完全・部分・不明の状態を扱えるようになれば、その状態を参照する。
 
-## Component completeness
+<a id="runtime-reconciliation"></a>
 
-The current Component Catalog v1 has identity, kind, properties, verification and source fields but
-no canonical all-items completeness state. Therefore an available catalog currently emits
-`COMPONENT_COMPLETENESS_UNKNOWN` instead of assuming that the observed rows are exhaustive.
+## 実行モジュールと素材の権利
 
-Issue #178 owns the generic complete/partial/unknown ingestion contract. When that canonical state
-exists, this audit should consume it instead of the conservative blocker.
+#184の実行モジュールは `(slug, rulesetId)` の完全一致で照合する。
 
-## Runtime reconciliation
+- 登録がない：`MODULE_BINDING_NOT_REGISTERED`
+- 必須機能が `supported` ではない：`REQUIRED_RUNTIME_CAPABILITY_MISSING`
+- 公開状態が `unsupported`：`unsupported`
+- 互換性と正本の入力が揃う：#183の生成処理が成功した場合のみ `manifestProjectable=true`
 
-The #184 production binding registry is reconciled by exact `(slug, rulesetId)`.
+VRMine #32で、実際に導入されたモジュールと版・機能を実行側の台帳から読めるようにする。それまではRuleScribe側の登録を使い、不足モジュールは `blocked` とする。
 
-- no binding -> `MODULE_BINDING_NOT_REGISTERED`
-- required capability not declared `supported` -> `REQUIRED_RUNTIME_CAPABILITY_MISSING`
-- explicit `unsupported` publication state -> `unsupported`
-- compatible binding + canonical inputs -> the #183 projector is executed as an additional contract
-  check and `manifestProjectable=true` is recorded only when it succeeds
+<a id="rights-policy"></a>
 
-VRMine #32 is expected to make the installed runtime module registry authoritative for executable
-module/version/capability availability. Until that cross-repository registry exists, the RuleScribe
-binding registry remains the explicit transport-side declaration and missing modules remain blocked.
+素材の既定は `generic-only`。出典URL、出版社、公開の有無から、絵・カード画像・アイコン・ルールブック等の再利用権を推定しない。現在は各版に `SOURCE_ASSET_REUSE_UNVERIFIED` が付くため、他の条件が揃っても `review-required` とする。汎用の形状、VRMine独自のUI、確認済みのゲーム仕様は、元の素材を複製せず実装できる。将来の権利定義では「許可」「不許可」「未知だが代替可」「素材が必須で停止」を区別する。
 
-## Rights policy
+<a id="full-catalog-artifact"></a>
 
-The default asset policy is `generic-only`.
+## 全件結果を読む
 
-The audit does **not** claim that publisher artwork, card scans, icons, rulebook pages, or other
-source assets are reusable. Rights are never inferred from `source_url`, source trust, publisher
-identity, or public availability.
+`scripts/audit_vrchat_readiness.py` は指定されたSupabaseを100件ずつ読み、ローカルへの代替や0ゲームを失敗とする。JSONは型付きの全件結果、CSVはゲーム・版ごとに1行。阻害条件の存在は監査結果であり、全件を漏れなく判定できていればワークフローは成功とする。
 
-Because there is not yet a canonical explicit reuse-rights contract, every RuleSet record currently
-carries `SOURCE_ASSET_REUSE_UNVERIFIED`. A record that would otherwise be `ready` is therefore held at
-`review-required` until the rights boundary is resolved. VRMine may still implement generic geometry,
-VRMine-owned UI, and verified factual mechanics without copying source assets.
+PRはコンパイル・lint・固定データでの契約確認だけ。本番認証情報を使う読み取り専用の全件実行は、信頼された `main` へのpush、`workflow_dispatch`、または日次スケジュールに限る。本番環境の情報を取得し、全ゲームが結果に含まれることを確認してJSONとCSVを保存する。
 
-A future explicit rights contract should distinguish at least:
+<a id="relationship-to-184-production-deployment"></a>
 
-- source asset reuse explicitly permitted;
-- source asset reuse not permitted;
-- rights unknown but generic substitution possible;
-- asset required and therefore blocking.
+## 本番公開とは別の判定
 
-## Readiness decision
-
-The decision is fail-closed:
-
-1. inactive/superseded RuleSet or explicitly unsupported runtime -> `unsupported`
-2. data blocker, runtime blocker, or missing required runtime capability -> `blocked`
-3. evidence blocker, rights blocker, or unknown capability requirement -> `review-required`
-4. only a record with none of the above -> `ready`
-
-`promotableToCatalog` is mechanically equal to `readinessStatus == ready`.
-No other status may be promoted to #184 `playable`.
-
-## Full-catalog artifact
-
-`scripts/audit_vrchat_readiness.py` reads the configured Supabase catalog in pages of 100 and refuses
-a local fallback or a zero-game result. It writes:
-
-- JSON: complete typed report
-- CSV: one row per game/RuleSet for triage
-
-The GitHub Actions security boundary is deliberate:
-
-- pull requests run compile, lint, and fixture/contract tests only;
-- production credentials are not consumed by the PR job;
-- the read-only production catalog audit runs only after a trusted `main` push, by
-  `workflow_dispatch`, or by the daily schedule;
-- trusted runs pull production environment metadata, execute the full-catalog audit, verify that
-  every canonical game is accounted for, and upload the JSON/CSV report as an artifact.
-
-The workflow passes when the audit is complete and internally consistent. It does not require every
-game to be ready; blockers are the product of the audit, not CI failures.
-
-## Relationship to #184 production deployment
-
-#184's API implementation is merged, while the Issue remains open. Two verification items remain:
-
-1. live production endpoint smoke once the deployment budget permits canonical production rollout;
-2. an explicit JSON Schema/validation gate for the catalog/envelope response, not only the nested
-   #183 manifest schema.
-
-Those transport blockers do not change #185's canonical audit inputs: #185 uses the merged
-manifest/catalog contracts and canonical Supabase data directly. No #185 result is treated as live
-VRChat availability until #184's production verification and the corresponding VRMine runtime gates
-are also satisfied.
+#184のAPI実装はマージ済みだが、公開先での疎通確認と、#183のマニフェストだけではなくカタログ応答全体のJSON Schema検証が残る。#185はマージ済みの仕様とSupabaseの正本を使う。#184の本番確認とVRMineの実行条件が揃うまで、#185の結果をVRChatで遊べることの証明には使わない。
