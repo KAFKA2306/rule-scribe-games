@@ -27,7 +27,7 @@
 - 取得時の情報
 - `trust_metadata`
 
-`trust_metadata` は資料の信頼性（#139）を記録します。公式資料でも、個々の記述が `verified` になるには、その記述を支える箇所が必要です。資料の信頼性と、`EvidenceBinding` の `supports` は別に扱います。
+`trust_metadata` は資料の信頼性（#139）を記録します。公式資料でも、個々の記述が `verified` になるには、その記述を支える根拠が必要です。資料の信頼性と、`EvidenceBinding` の `supports` は別に扱います。
 
 ### SourceLocator
 
