@@ -25,6 +25,34 @@ async function fetchAllGames() {
   return games
 }
 
+/** @param {{title: string, counts: Array<[string, number]>, unit: string}} props */
+function CountCard({ title, counts, unit }) {
+  return (
+    <div className="stat-card">
+      <h3>{title}</h3>
+      <ul style={{ listStyle: 'none', padding: 0 }}>
+        {counts.map(([label, count]) => (
+          <li
+            key={label}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              padding: '0.5rem 0',
+              borderBottom: '1px solid var(--border-subtle)',
+            }}
+          >
+            <span>{label}{unit}</span>
+            <span style={{ fontWeight: 600 }}>{count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** @param {Record<string, number>} counts */
+const topTen = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10)
+
 function DataPage() {
   const [stats, setStats] = useState(null)
   const [error, setError] = useState(null)
@@ -50,12 +78,8 @@ function DataPage() {
 
         setStats({
           total: list.length,
-          playerCounts: Object.entries(playerCounts)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 10),
-          playTimes: Object.entries(playTimes)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 10),
+          playerCounts: topTen(playerCounts),
+          playTimes: topTen(playTimes),
           recentGames: list.slice(0, 10),
         })
       } catch (err) {
@@ -119,45 +143,8 @@ function DataPage() {
               </p>
             </div>
 
-            <div className="stat-card">
-              <h3>👥 プレイ人数別</h3>
-              <ul style={{ listStyle: 'none', padding: 0 }}>
-                {stats.playerCounts.map(([players, count]) => (
-                  <li
-                    key={players}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '0.5rem 0',
-                      borderBottom: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <span>{players}人</span>
-                    <span style={{ fontWeight: 600 }}>{count}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="stat-card">
-              <h3>⏱️ プレイ時間別</h3>
-              <ul style={{ listStyle: 'none', padding: 0 }}>
-                {stats.playTimes.map(([time, count]) => (
-                  <li
-                    key={time}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '0.5rem 0',
-                      borderBottom: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <span>{time}分</span>
-                    <span style={{ fontWeight: 600 }}>{count}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <CountCard title="👥 プレイ人数別" counts={stats.playerCounts} unit="人" />
+            <CountCard title="⏱️ プレイ時間別" counts={stats.playTimes} unit="分" />
 
             <div className="stat-card" style={{ gridColumn: '1 / -1' }}>
               <h3>🆕 最新ゲーム</h3>
