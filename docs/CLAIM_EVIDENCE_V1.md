@@ -1,40 +1,37 @@
-# Claim / Evidence Binding v1
+# 記述と出典を結び付ける（Claim / Evidence Binding v1）
 
-## Purpose
+<a id="purpose"></a>
+## 資料を一冊選ぶだけでは、個々の記述の根拠にならない
 
-ルールや対象年齢など、画面に出す**一つひとつの記述**に、その記述を支える出典を結び付けます。公式ルールブックへのリンクがあっても、その本がすべての記述を裏付けるわけではありません。たとえば、対象年齢を確認したページを、ゲームの終了条件の根拠には使いません。
+対象年齢を確認したページと、終了条件を確認したページは別です。同じ公式ルールブックに載っていても、**どの版の、どの記述を、資料のどの箇所が支えるか**を個別に記録します。
 
-`RuleSet` が版と言語を区別し、`Claim` がその版についての一つの記述を表します。`EvidenceBinding` は、出典がその記述を支持するか、反証するかなどを記録します。ページや節を特定できる場合は、その位置も残します。
+<a id="canonical-entities"></a>
+## 何を記録するか
 
-## Canonical entities
+| 名前 | 記録するもの |
+| --- | --- |
+| `RuleSet` | 記述が対象とする版と言語 |
+| `Claim` | その版について資料と照合できる一つの記述 |
+| `EvidenceSource` | ルールブックなど、参照した資料そのもの |
+| `SourceLocator` | その資料の中で参照した具体的な箇所 |
+| `EvidenceBinding` | その箇所が記述を支持する、反証するなどの関係 |
 
 ### EvidenceSource
 
-Source document / endpoint / replay等のidentityです。
+資料やエンドポイント、リプレイを識別します。
 
-- stable `source_id`
-- URL または document identity
-- source type
-- optional publisher/platform/language/revision/date
-- retrieval metadata
+- 変わらない `source_id`
+- URL または資料の識別子
+- 資料の種類
+- 分かる場合は出版元・プラットフォーム・言語・改訂版・日付
+- 取得時の情報
 - `trust_metadata`
 
-`trust_metadata`は#139のsource-trust semanticsを保持・接続するための別境界です。EvidenceBindingの`supports`と混同しません。公式sourceというmetadataだけで全fieldをverifiedへ昇格させません。
+`trust_metadata` は資料の信頼性（#139）を記録します。公式資料でも、個々の記述が `verified` になるには、その記述を支える箇所が必要です。資料の信頼性と、`EvidenceBinding` の `supports` は別に扱います。
 
 ### SourceLocator
 
-Source内部の具体的位置を確認できる場合だけ作成します。
-
-候補:
-
-- page number
-- section heading
-- anchor
-- selector
-- structured endpoint path
-- external table/replay reference
-
-位置を確認できない場合はlocatorを作らず、EvidenceBindingの`locator_id=NULL`を正準とします。架空のpage/sectionを補完しません。
+ページ番号、節の見出し、アンカー、セレクター、エンドポイント内のパス、外部の表やリプレイの参照など、確認できた箇所を記録します。箇所が分からないときは `EvidenceBinding` の `locator_id=NULL` で表します。
 
 ### Claim
 
