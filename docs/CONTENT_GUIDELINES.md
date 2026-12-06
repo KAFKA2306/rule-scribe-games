@@ -1,39 +1,26 @@
-# Content Guidelines: Focus on First-Time Players
+# 初めて遊ぶ人にルールを伝える
 
-This project is built for people who have **never played the game before**. Our goal is to lower the hurdle to entry and make board games accessible.
+初めて遊ぶ人が、読みながら準備を始め、自分の手番で何をするか分かるように書きます。
 
-## The Grandmother Rule
-> Can you explain this rule so that your grandmother (who only knows Go Fish) understands it?
+## 卓で使う順に書く
 
-If the answer is No, rewrite it.
+- **準備**：「ボードを準備します」より「ボードをテーブルの中央に置きます」と書きます。
+- **手番**：「まずカードを引き、次に駒を置きます」のように、操作する順番で書きます。
+- **遊びどころ**：仕組みの名前より、遊ぶ人が何を選び、何が面白いかを伝えます。コツは勝ち筋より、初回で迷いやすい場面を先に扱います。
 
-## Jargon to Avoid (or Explain)
+親しみやすい「です・ます」調にし、一文はできれば60字以内にします。絵文字は必要なところだけに使います 🎲
 
-| Jargon | Instead Use / Explanation |
-| :--- | :--- |
-| **Drafting** (ドラフト) | "カードを選んで回す", "手札を選び合う" |
-| **Trick-taking** (トリックテイキング) | "ミニゲームの勝ち抜き戦", "数字比べ" |
-| **Worker Placement** (ワーカープレイスメント) | "駒を置いて場所取りをする" |
-| **Victory Points / VP** (勝利点) | "点数", "得点" |
-| **Meeple** (ミープル) | "人型コマ", "自分のコマ" |
-| **Hand** (ハンド) | "手札" |
-| **Deck** (デック/山札) | "山札" |
+## 用語より、卓でやることを書く
 
-## Tone and Style
+| 用語 | 言い換え |
+| --- | --- |
+| ドラフト | カードを選んで残りを回す |
+| トリックテイキング | 各自がカードを出し、その回の勝者を決める |
+| ワーカープレイスメント | 駒を置いて場所を取る |
+| 勝利点（VP） | 得点 |
+| ミープル | 人型コマ、自分のコマ |
+| ハンド／デック | 手札／山札 |
 
-1. **Polite and Encouraging**: Use "Desu/Masu" style. Be friendly.
-2. **Focus on "Why Fun"**: Don't just list mechanics. Explain *why* it feels good to play.
-3. **Visual Language**: Use emojis sparsely but effectively to break up text 🎲.
-4. **Short Sentences**: Keep sentences under 60 characters where possible.
+## 公開する説明の出典
 
-## Structure Best Practices
-
-- **Setup**: Be extremely specific. "Place the board in the center" is better than "Set up the board".
-- **Turn Structure**: "On your turn, do A, then B." Clear chronological order.
-- **Beginner Tips**: Don't give "Winning Strategies" that require deep knowledge. Give "Survival Tips" to help them not feel lost.
-
-## Public provenance
-
-- Do not publish identifiers from user-supplied game sessions or replay logs, including table IDs, player IDs, replay URLs, or the date a user supplied the replay.
-- A replay may be used privately to investigate behavior, but a public rule explanation must be rewritten as a general rule and supported by an official or otherwise publicly verifiable rule source before publication.
-- Do not store user-supplied replay logs as public source documents for a game page.
+利用者から預かった対戦記録は、挙動を調べるために非公開で使えます。公開する説明では特定の対戦から切り離し、公式資料など誰でも確認できるルールの出典を付けます。対戦ログそのもの、卓やプレイヤーのID、リプレイURL、提供日は公開しません。
