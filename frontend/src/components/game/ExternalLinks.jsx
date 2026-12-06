@@ -38,13 +38,10 @@ const rulesetStatusLabel = (ruleset) => {
   return '確認状態が未確定のルールセット'
 }
 
-const rulesetIdentity = (ruleset) => [
-  ruleset.edition_label ? `版: ${ruleset.edition_label}` : null,
-  ruleset.variant_label ? `バリアント: ${ruleset.variant_label}` : null,
-  ruleset.platform ? `プラットフォーム: ${ruleset.platform}` : null,
-  ruleset.language_code ? `言語: ${ruleset.language_code}` : null,
-  ruleset.revision_label ? `改訂: ${ruleset.revision_label}` : null,
-].filter(Boolean)
+const rulesetIdentity = ({ edition_label, variant_label, platform, language_code, revision_label }) => [
+  ['版', edition_label], ['バリアント', variant_label], ['プラットフォーム', platform],
+  ['言語', language_code], ['改訂', revision_label],
+].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`)
 
 const trackAffiliateOutbound = (gameSlug, provider) => {
   if (typeof window === 'undefined' || typeof window.va !== 'function') return
@@ -120,14 +117,15 @@ export const ExternalLinks = ({ game }) => {
         <div aria-label="現在のルールセット">
           <div className="game-empty-note">現在のルールセット</div>
           <ul style={{ margin: '0 0 0.8rem', paddingInlineStart: '1.25rem' }}>
-            {currentRulesetState.rulesets.map((ruleset) => (
-              <li key={ruleset.ruleset_id} style={{ marginBlock: '0.35rem' }}>
-                <div>{rulesetStatusLabel(ruleset)}</div>
-                {rulesetIdentity(ruleset).length > 0 && (
-                  <div className="game-empty-note">{rulesetIdentity(ruleset).join(' / ')}</div>
-                )}
-              </li>
-            ))}
+            {currentRulesetState.rulesets.map((ruleset) => {
+              const identity = rulesetIdentity(ruleset).join(' / ')
+              return (
+                <li key={ruleset.ruleset_id} style={{ marginBlock: '0.35rem' }}>
+                  <div>{rulesetStatusLabel(ruleset)}</div>
+                  {Boolean(identity) && <div className="game-empty-note">{identity}</div>}
+                </li>
+              )
+            })}
           </ul>
         </div>
       )}
