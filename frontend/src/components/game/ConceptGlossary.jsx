@@ -48,23 +48,13 @@ function projectionRuleDestinations(projection, references) {
   return { destinations, ruleNodes }
 }
 
-function conceptIdFromHash() {
+/** @param {'#glossary-concept-' | '#rule-node-'} prefix */
+function idFromHash(prefix) {
   if (typeof window === 'undefined') return null
-  const prefix = '#glossary-concept-'
-  if (!window.location.hash.startsWith(prefix)) return null
+  const { hash } = window.location
+  if (!hash.startsWith(prefix)) return null
   try {
-    return decodeURIComponent(window.location.hash.slice(prefix.length))
-  } catch {
-    return null
-  }
-}
-
-function ruleIdFromHash() {
-  if (typeof window === 'undefined') return null
-  const prefix = '#rule-node-'
-  if (!window.location.hash.startsWith(prefix)) return null
-  try {
-    return decodeURIComponent(window.location.hash.slice(prefix.length))
+    return decodeURIComponent(hash.slice(prefix.length))
   } catch {
     return null
   }
@@ -155,21 +145,15 @@ export function ConceptGlossary({ slug, onRuleNodesLoaded }) {
   }
 
   const selectConcept = async (conceptId) => {
-    if (selectedId === conceptId) {
-      setSelectedId(null)
-      setDetail(null)
-      setDetailError(false)
-      setRuleDestinations({})
-      setPresentationError(false)
-      onRuleNodesLoaded?.([])
-      return
-    }
-    setSelectedId(conceptId)
+    const closing = selectedId === conceptId
+    setSelectedId(closing ? null : conceptId)
     setDetail(null)
     setDetailError(false)
     setRuleDestinations({})
     setPresentationError(false)
     onRuleNodesLoaded?.([])
+
+    if (closing) return
 
     const entry = entries.find((item) => item.concept_id === conceptId)
     await loadRuleDestinations(entry)
@@ -186,7 +170,7 @@ export function ConceptGlossary({ slug, onRuleNodesLoaded }) {
     if (fetchStatus !== 'available') return undefined
 
     const syncHash = () => {
-      const conceptId = conceptIdFromHash()
+      const conceptId = idFromHash('#glossary-concept-')
       if (conceptId && entries.some((entry) => entry.concept_id === conceptId)) {
         if (selectedId !== conceptId) selectConcept(conceptId)
         window.requestAnimationFrame(() => {
@@ -197,7 +181,7 @@ export function ConceptGlossary({ slug, onRuleNodesLoaded }) {
         return
       }
 
-      const ruleId = ruleIdFromHash()
+      const ruleId = idFromHash('#rule-node-')
       if (!ruleId) return
       const references = entries.flatMap((entry) =>
         (entry.rule_references || []).filter((reference) =>
