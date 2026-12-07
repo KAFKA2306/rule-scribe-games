@@ -2,28 +2,15 @@
 
 <a id="purpose"></a>
 
-**同じ版の確認済みルールから、手順・用語集・検索向けデータを作る。** Presentation Projection v1は、選んだルールセット（`RuleSet`）の根拠を読み出すたびに照合します。表示文を別に保存しないため、根拠付きのルールが変われば、次の読み出しから表示も変わります。
-
-```text
-Game
-  └─ RuleSet
-       ├─ RuleNode <- accepted Claim <- supporting EvidenceBinding
-       └─ Concept <- verified RuleNodeConcept / GameConcept
-             ↓
-      Presentation Projection
-             ↓
-   UI / SEO / JSON-LD adapter
-```
+**Presentation Projection v1は、選んだ版の確認済みルールから、手順・用語集・検索向けデータを生成します。** 表示文は別に保存しません。正本のルールと根拠が更新されれば、次の読み出しから表示に反映されます。
 
 <a id="core-rules"></a>
 
 ## 表示するルールの条件
 
-1. `rule_set_id` で対象の版を指定します。物理版やBGA版を自動で選びません。基本ルールに `variant` を混ぜず、派生・バリアント版は別のルールセットを明示します。
-2. `Claim.lifecycle_status=accepted` で、根拠の関係に `supports` があり、`contradicts` がない記述を採用します。`verification_status`、出典URL、出版社名だけでは確認済みにしません。
-3. `Claim.normalized_payload.statement` が現在の `RuleNode.normalized_statement` と完全に一致する記述だけ使います。該当する主張が複数あれば、claim ID順で最初の一致を選びます。古い記述が先にあっても、現在の記述を隠しません。
-
-不明・根拠不足・旧版・根拠が対立する情報は補わず、旧 `structured_data` も入力に使いません。
+1. 対象の `RuleSet` を `rule_set_id` で明示します。物理版やBGA版を自動で選ばず、基本ルールと `variant` は別のルールセットで扱います。
+2. `Claim.lifecycle_status=accepted` で、根拠に `supports` があり `contradicts` がない記述を使います。出典URL・出版社名・`verification_status` だけでは採用しません。
+3. `Claim.normalized_payload.statement` が現行の `RuleNode.normalized_statement` と完全に一致するものから、claim ID順で最初の一致を使います。旧版の記述、根拠不足、旧 `structured_data` は補完に使いません。
 
 ## API
 
@@ -31,107 +18,48 @@ Game
 GET /api/games/{slug}/presentation?rule_set_id=...&language_code=ja
 ```
 
-ゲーム自体が存在しない場合は404。ゲームは存在するがcanonical projection inputが不足する場合は200 + `status=not_available` とする。
+<a id="failure-semantics"></a>
 
-## Sections
+ゲームがなければ404。ゲームは存在しても、指定の版が不明・無効、または採用できるルール・用語がない場合は200＋`status=not_available`。読み取り失敗はサーバーエラーとして区別します。
 
-### QUICK RULES
+<a id="sections"></a>
 
-accepted + supported + current statement一致を満たすbase RuleNodeから生成する。
+## 表示欄と入力
 
-対象:
+<a id="quick-rules"></a>
 
-- setup
-- phase / turn / action
-- condition / effect
-- round_end
-- exception / targeting / conflict_resolution
-- scoring
-- game_end / victory
+- **QUICK RULES**：基本ルールの `RuleNode` から、準備、フェーズ・手番・行動、条件・効果、ラウンド終了、例外・対象指定・競合解決、得点、終了・勝利を表示します。
 
-### SETUP / GAME FLOW / END CONDITION / SCORING
+<a id="setup--game-flow--end-condition--scoring"></a>
 
-QUICK RULESと同じcanonical ProjectedRuleをtype別に再投影する。同じRuleNodeを別本文へコピーしないため、詳細ルール更新とsummaryの乖離を防ぐ。
+- **SETUP / GAME FLOW / END CONDITION / SCORING**：QUICK RULESと同じ `ProjectedRule` を種別で分けます。詳しい説明と早見表が別々に更新されることを防ぎます。
 
-### GLOSSARY
+<a id="glossary"></a>
 
-次の全条件を満たすConceptだけを表示する。
-
-- selected RuleSetの `rule_node_concepts` にverified linkがある
-- game-level `game_concepts` がverifiedかつusage roleが`core`または`glossary`
-- Conceptが`active`かつ`verified`
-- requested languageのpreferred label、または英語preferred labelが存在する
-
-RuleSetに紐づかないgame-level glossaryだけを推測表示しない。
+- **GLOSSARY**：選択した版の `rule_node_concepts` とゲームの `game_concepts` の両方に検証済みのリンクがあり、後者の用途が `core` または `glossary` の語を使います。概念は `active` かつ `verified` で、指定言語か英語の優先ラベルが必要です。ゲームに紐づくだけで版との関係がない語は除きます。
 
 <a id="synopsis"></a>
 <a id="common-errors"></a>
 <a id="pro-tips"></a>
+<a id="v1で表示できない項目"></a>
 
-### v1で表示できない項目
+SYNOPSISは概要の根拠を結ぶ仕様が未定義、COMMON ERRORSとPRO TIPSは間違い・助言を根拠に結ぶ機能が未実装のため `not_available`。旧 `structured_data.rule_mistakes` や `structured_data.pro_tips` は代用しません。
 
-| 欄 | `not_available` になる理由 |
-| --- | --- |
-| SYNOPSIS | 概要の根拠を結び付ける仕様が未定義 |
-| COMMON ERRORS | よくある間違いとルールを結ぶ仕組みが未実装 |
-| PRO TIPS | 助言・戦略と根拠を結ぶ仕組みが未実装 |
+<a id="evidence-trace"></a>
+<a id="seo--json-ld"></a>
 
-旧 `structured_data.rule_mistakes` と `structured_data.pro_tips` は代用しません。
+## 根拠と検索向けデータ
 
-## Evidence trace
+各 `ProjectedRule` は `rule_id`、種別、現行の記述、順序、`claim_id`、`claim_lifecycle=accepted`、`support_status=supported`、根拠となる `source_ids`（1件以上）を持ちます。出典URLなどは #175 のEvidence APIでたどれます。
 
-各ProjectedRuleは以下を保持する。
+`projection_to_json_ld(projection, title)` は同じ表示用データから、版を `PropertyValue(propertyID=ruleSet)`、QUICK RULESを `subjectOf` の `CreativeWork`、GLOSSARYを `about` の `DefinedTerm` に変換します。取得できない欄は出力せず、JSON-LDは都度生成します。既存のSEO表示も #153 でこの入力に統合します。
 
-- canonical `rule_id`
-- RuleNode type
-- current canonical text
-- sequence
-- accepted `claim_id`
-- `claim_lifecycle=accepted`
-- `support_status=supported`
-- supporting `source_ids`（最低1件）
+<a id="tests"></a>
 
-Source URL等の詳細は#175 Evidence APIでtraceできる。ProjectionはEvidenceの複製storeにならない。
+## 確認する振る舞い
 
-## SEO / JSON-LD
+未採用・根拠の対立・古い記述・別版を除き、古い主張の後に現行の主張があっても採用します。版の指定、出典件数、欄ごとの状態、JSON-LDの入力、404と `not_available` の区別を確認します。
 
-`projection_to_json_ld(projection, title)` がPresentation ProjectionからJSON-LDを決定論的に生成する。
+<a id="related"></a>
 
-- selected RuleSetは`PropertyValue(propertyID=ruleSet)`としてidentityを保持する
-- QUICK RULESは`CreativeWork`として`subjectOf`へ投影する
-- GLOSSARYは`DefinedTerm`として`about`へ投影する
-- unavailableなCOMMON ERRORS / PRO TIPS等はJSON-LDへ混入しない
-- JSON-LD自体はDBへ保存しない
-
-既存SEO rendererは段階移行対象であり、#153のlegacy cleanupまでに同じProjection入力へ寄せる。
-
-## Failure semantics
-
-- Game missing -> 404
-- unknown/wrong RuleSet -> `not_available`
-- no accepted evidence-backed rules/concepts -> `not_available`
-- backend read failure ->例外を`not_available`へ潰さず、server failureとして区別
-
-## Tests
-
-- accepted + supported only
-- candidate / unknown / rejected exclusion
-- contradiction exclusion
-- stale Claim exclusion after RuleNode update
-- stale Claimの後ろに現行Claimがある場合の選択
-- variant exclusion from base projection
-- explicit RuleSet required
-- Evidence state / supporting source cardinality
-- JSON-LDがcanonical Rule/Conceptだけを含む
-- missing projection != missing game
-- section status contract
-
-## Related
-
-- #148 Ontology v2
-- #149 Rule Graph
-- #150 Concept taxonomy
-- #151 Presentation Projection
-- #175 Claim/Evidence Binding
-- #176 Components UI
-- #153 legacy migration
+関連：#148 Ontology v2、#149 Rule Graph、#150 Concept taxonomy、#151 Presentation Projection、#175 Claim/Evidence Binding、#176 Components UI、#153 legacy migration。
