@@ -53,45 +53,36 @@ function CountCard({ title, counts, unit }) {
 /** @param {Record<string, number>} counts */
 const topTen = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10)
 
+/** @typedef {{total: number, playerCounts: Array<[string, number]>, playTimes: Array<[string, number]>, recentGames: Array<{slug: string, title_ja: string}>}} Stats */
+/** @typedef {{status: 'loading'} | {status: 'error'} | {status: 'ready', stats: Stats}} LoadState */
 function DataPage() {
-  const [stats, setStats] = useState(null)
-  const [error, setError] = useState(null)
+  const [state, setState] = useState(/** @type {LoadState} */ ({ status: 'loading' }))
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    const loadStats = async () => {
-      try {
-        const list = await fetchAllGames()
-        if (cancelled) return
-
-        const playerCounts = {}
-        const playTimes = {}
-
-        list.forEach((game) => {
-          const players = `${game.min_players}-${game.max_players}`
-          playerCounts[players] = (playerCounts[players] || 0) + 1
-
-          const time = game.play_time || 'Unknown'
-          playTimes[time] = (playTimes[time] || 0) + 1
-        })
-
-        setStats({
-          total: list.length,
-          playerCounts: topTen(playerCounts),
-          playTimes: topTen(playTimes),
-          recentGames: list.slice(0, 10),
-        })
-      } catch (err) {
-        if (cancelled) return
-        console.error('Failed to load game data statistics:', err)
-        setError('ゲームデータを読み込めませんでした。通信を確認して再試行してください。')
+    fetchAllGames().then((list) => {
+      if (cancelled) return
+      const playerCounts = {}
+      const playTimes = {}
+      for (const game of list) {
+        const players = `${game.min_players}-${game.max_players}`
+        const time = game.play_time || 'Unknown'
+        playerCounts[players] = (playerCounts[players] || 0) + 1
+        playTimes[time] = (playTimes[time] || 0) + 1
       }
-    }
-    loadStats()
-    return () => {
-      cancelled = true
-    }
+      setState({ status: 'ready', stats: {
+        total: list.length,
+        playerCounts: topTen(playerCounts),
+        playTimes: topTen(playTimes),
+        recentGames: list.slice(0, 10),
+      } })
+    }).catch((err) => {
+      if (cancelled) return
+      console.error('Failed to load game data statistics:', err)
+      setState({ status: 'error' })
+    })
+    return () => { cancelled = true }
   }, [reloadKey])
 
   return (
@@ -113,20 +104,20 @@ function DataPage() {
       <main style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
         <h2 style={{ marginBottom: '2rem' }}>📊 ゲームデータ統計</h2>
 
-        {error ? (
+        {state.status === 'error' ? (
           <div className="page-state page-state--error" role="alert">
-            <p>{error}</p>
+            <p>ゲームデータを読み込めませんでした。通信を確認して再試行してください。</p>
             <button
               type="button"
               onClick={() => {
-                setError(null)
+                setState({ status: 'loading' })
                 setReloadKey((current) => current + 1)
               }}
             >
               再試行
             </button>
           </div>
-        ) : !stats ? (
+        ) : state.status === 'loading' ? (
           <div className="spinner" />
         ) : (
           <div
@@ -139,17 +130,17 @@ function DataPage() {
             <div className="stat-card">
               <h3>🎲 総ゲーム数</h3>
               <p style={{ fontSize: '3rem', fontWeight: 700, color: 'var(--accent-primary)' }}>
-                {stats.total}
+                {state.stats.total}
               </p>
             </div>
 
-            <CountCard title="👥 プレイ人数別" counts={stats.playerCounts} unit="人" />
-            <CountCard title="⏱️ プレイ時間別" counts={stats.playTimes} unit="分" />
+            <CountCard title="👥 プレイ人数別" counts={state.stats.playerCounts} unit="人" />
+            <CountCard title="⏱️ プレイ時間別" counts={state.stats.playTimes} unit="分" />
 
             <div className="stat-card" style={{ gridColumn: '1 / -1' }}>
               <h3>🆕 最新ゲーム</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                {stats.recentGames.map((game) => (
+                {state.stats.recentGames.map((game) => (
                   <Link
                     key={game.slug}
                     to={`/?q=${encodeURIComponent(game.title_ja)}`}
