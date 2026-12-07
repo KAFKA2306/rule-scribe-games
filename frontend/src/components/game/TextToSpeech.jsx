@@ -5,26 +5,19 @@ function visibleText(selector) {
   return element?.textContent?.trim() || ''
 }
 
+function visibleTexts(selector) {
+  return Array.from(document.querySelectorAll(selector), (element) => element.textContent?.trim()).filter(Boolean)
+}
+
 function buildVisibleNarration(fallbackText) {
   if (typeof document === 'undefined') return fallbackText
 
-  const title = visibleText('.game-title')
-  const coachSteps = [...document.querySelectorAll('.coach-mode .coach-step')]
-    .map((element) => element.textContent?.trim())
-    .filter(Boolean)
-  const synopsis = visibleText('.pro-card--synopsis .summary-text')
-  const trustState = [...document.querySelectorAll('[aria-label="出典・根拠"] > .game-empty-note')]
-    .map((element) => element.textContent?.trim())
-    .filter(Boolean)
-
-  const content = coachSteps.length > 0
+  const coachSteps = visibleTexts('.coach-mode .coach-step')
+  const content = coachSteps.length
     ? [visibleText('.coach-mode .coach-disclaimer').replace(/。$/, ''), ...coachSteps]
-    : synopsis
-      ? [synopsis]
-      : []
-
-  const sections = [title, ...content, ...trustState].filter(Boolean)
-  return sections.length > 0 ? sections.join('。 ') : fallbackText
+    : [visibleText('.pro-card--synopsis .summary-text')]
+  return [visibleText('.game-title'), ...content, ...visibleTexts('[aria-label="出典・根拠"] > .game-empty-note')]
+    .filter(Boolean).join('。 ') || fallbackText
 }
 
 export const TextToSpeech = ({ text }) => {
