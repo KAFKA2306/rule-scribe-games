@@ -23,111 +23,47 @@
 
 `NULL` は不明を表します。移行時も読み取り時も、作品に残る旧データから版・プラットフォーム・改訂を推測して補いません。
 
-## Lifecycle and verification
+<a id="lifecycle-and-verification"></a>
+## 現役か、出典で確認できたか
 
-### status
+<a id="status"></a>
+`status` は `unknown`・`active`・`superseded`。`active` は `is_active=true`、`superseded` は `is_active=false` とします。移行時に根拠がなければ `unknown` のままです。
 
-- `unknown`
-- `active`
-- `superseded`
+<a id="verification_status"></a>
+`verification_status` は `unknown`・`source_bound`・`verified`・`rejected`。出典を結び付けたことと、どの版を指すか確認したことは別です。個別のルール文は [記述と出典の仕様](CLAIM_EVIDENCE_V1.md)（#175）に従います。
 
-`superseded` RuleSetは`is_active=false`でなければなりません。`active` RuleSetは`is_active=true`でなければなりません。既存recordはmigration時に根拠なく`active`へ昇格させず、`status=unknown`を保持します。
+<a id="relations"></a>
+## 派生・翻訳・改訂を結ぶ
 
-### verification_status
+`base_rule_set_id` と `relation_type` を対で登録します。関係は `derived_from`・`variant_of`・`translation_of`・`supersedes`。`variant_of` では `variant_label` が必須で、どの関係でも自分自身は指定できません。[PROV-O](https://www.w3.org/TR/prov-o/) に沿い、派生元はゲームを複製せずルールセット間で結びます。
 
-- `unknown`
-- `source_bound`
-- `verified`
-- `rejected`
+<a id="postgresql-constraints"></a>
+## 同じゲームの複数版を保持する
 
-出典URLが付いている状態と、どの版のルールかを確認できた状態は別です。ルール個々の記述は[記述と出典の仕様](CLAIM_EVIDENCE_V1.md)（#175）で扱います。
+旧制約 `UNIQUE(game_id, version)` と「1作品につき有効なルールセット1件」を、版別の制約に置き換えます。
 
-## Relations
-
-RuleSet間の関係は`base_rule_set_id + relation_type`で明示します。
-
-- `derived_from`
-- `variant_of`
-- `translation_of`
-- `supersedes`
-
-`variant_of`は`variant_label`必須です。self relationは禁止します。
-
-PROV-Oのderivation semanticsと整合するよう、派生関係はGame identityの複製ではなくRuleSet間relationとして保持します。
-
-Primary reference: https://www.w3.org/TR/prov-o/
-
-## PostgreSQL constraints
-
-旧schemaの以下を廃止します。
-
-```text
-UNIQUE(game_id, version)
-UNIQUE active RuleSet per game
-```
-
-これらは同一Gameに物理版+BGA版、またはja+enを同時保持できないためです。
-
-v1ではidentity軸ごとに:
-
-- `(game, edition, language, platform, revision, variant, version)` の重複を禁止
-- active uniquenessは同じidentity軸の組み合わせ内だけに限定
-
-します。異なるplatform/languageのactive RuleSetは同時に存在できます。
-
-PostgreSQL partial unique index reference: https://www.postgresql.org/docs/current/indexes-partial.html
+- `(game, edition, language, platform, revision, variant, version)` は一意。
+- 有効なルールセットは、`version` を除いた同じ組み合わせ内で1件。物理版とBGA版、日本語版と英語版は同時に有効にできます。[PostgreSQLの部分索引](https://www.postgresql.org/docs/current/indexes-partial.html)
 
 <a id="rule-graph-selection"></a>
-## ルールグラフは版を指定して読む
+<a id="api-response"></a>
+## APIで版を選び、その版のルールを読む
 
-候補は `GET /api/games/{slug}/rule-sets` で取得します。`GET /api/games/{slug}/rule-graph` に `rule_set_id` を渡すと、そのゲームに属する指定のルールセットだけを読みます。
+1. `GET /api/games/{slug}/rule-sets` で候補を取得します。`RuleSetListResponse` は `status`、`game_id`、`slug`、`rulesets[]` を返します。移行前や未登録のゲームは `not_available` と空配列を返し、旧ゲーム項目から候補を補いません。
+2. `GET /api/games/{slug}/rule-graph` に `rule_set_id` を渡して、指定した版だけを読みます。省略時に読めるのは有効な候補が1件の場合だけです。複数あるときは `not_available` を返し、更新順や版名で選びません。
 
-版を指定せずに読めるのは、後方互換のため有効なルールセットが1件だけの場合です。複数あるときは `not_available` を返します。更新順や版名で代わりの版を選ぶことはありません。
+<a id="presentation-projection-boundary"></a>
+<a id="component-catalog-contract"></a>
+## 手順もカードも、選んだ版にそろえる
 
-## Presentation Projection boundary
+[表示の仕様](PRESENTATION_PROJECTION_V1.md)（#151）は選択した版のルールグラフ・概念・出典から表示を作り、要求と出力で `rule_set_id` を追跡できるようにします。対象が一意に決まらなければ表示を作りません。進行・準備・得点・終了条件は別の版から補わず、出典の矛盾は [記述と出典の仕様](CLAIM_EVIDENCE_V1.md) で版ごとに保持します。
 
-#151 Presentation Projection は別truth storeを作らず、必ず選択済みRuleSetのRule Graph / Concept / Evidenceから生成します。
+[構成物カタログ](COMPONENT_CATALOG_V1.md)（#173）も `ruleset_id` に属します。同名のカードでも、版によって異なる値や能力を別々に保持できます。
 
-- projection request/outputは対象`rule_set_id`を追跡可能にする
-- active RuleSetが複数ある場合、projection側でpublisher/BGAや言語を自動mergeしない
-- `rule_set_id`未選択でtruth boundaryが一意でなければfail-closedする
-- Quick Rules / setup / scoring / end condition等を別RuleSetから継ぎ合わせない
-- source間の矛盾は上書きで消さず、#175のClaim/Evidence BindingでRuleSetごとに保持する
+<a id="migration--rollback"></a>
+## 既存のデータを残して切り替える
 
-これにより、同じGameのpublisher rulesとplatform implementationで記述が異なっても、表示projectionが暗黙に混合しません。
+[移行013](../backend/app/db/migrations/013_ruleset_identity.sql) は、既存の `rule_sets` と未入力の版区分を保持し、一意性・派生関係・状態の制約を更新します。複数の版が有効になった後は、旧制約に戻せません。切り戻しが必要なら、データを保持したまま読み取りを停止します。
 
-## API response
-
-`RuleSetListResponse`は:
-
-- `status`
-- `game_id`
-- `slug`
-- `rulesets[]`
-
-を返します。migration未適用、またはcanonical RuleSet未登録の場合は、Gameが存在していても`status=not_available`・空配列を返し、legacy Game fieldからRuleSetを生成しません。
-
-## Component Catalog contract
-
-#173で導入するComponent Catalogは必ず`ruleset_id`へ所属させます。同名カードでも、改訂版・digital implementation・variantで値や能力が異なる場合に上書きしないためです。
-
-## Migration / rollback
-
-Migration: `backend/app/db/migrations/013_ruleset_identity.sql`
-
-- 既存`rule_sets`を破棄しないadditive migration
-- edition/language/platform/revisionの自動backfillをしない
-- old one-active-per-game indexを削除
-- identity-scope uniquenessへ移行
-- relation/lifecycle/verification constraintsを追加
-
-Rollbackで旧`one active per game`制約を復元すると複数RuleSetを表現できなくなるため、production dataに複数active identityが入った後は単純rollbackしません。必要時はread pathをfail-closedにし、dataを保持したままapplication側を停止します。
-
-## Related issues
-
-- #148 Ontology v2
-- #149 Rule Graph
-- #151 Presentation Projection
-- #173 Component Catalog
-- #174 RuleSet identity
-- #175 Claim/Evidence Binding
+<a id="related-issues"></a>
+関連仕様：全体設計 #148、ルールグラフ #149、表示 #151、構成物 #173、版の識別 #174、記述と出典 #175。
