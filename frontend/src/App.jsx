@@ -102,6 +102,34 @@ function directoryParams({ query, players, time, tier, sort, offset = 0 }) {
   return params
 }
 
+/**
+ * @param {{title: string, options: readonly {id: string, label: string}[],
+ *   active: string | null, select: (value: string | null) => void, singleColumn?: boolean}} props
+ */
+function FilterGroup({ title, options, active, select, singleColumn = false }) {
+  return (
+    <div className="filter-section">
+      <h3>{title}</h3>
+      <div className={singleColumn ? 'filter-grid filter-grid--single' : 'filter-grid'}>
+        {options.map(({ id, label }) => {
+          const pressed = active === id
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`filter-btn ${pressed ? 'active' : ''}`}
+              aria-pressed={pressed}
+              onClick={() => select(pressed ? null : id)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Filters({
   activePlayers,
   activeTime,
@@ -114,59 +142,13 @@ function Filters({
 }) {
   return (
     <>
-      <div className="filter-section">
-        <h3>プレイ人数</h3>
-        <div className="filter-grid">
-          {PLAYER_FILTERS.map((player) => (
-            <button
-              key={player}
-              type="button"
-              className={`filter-btn ${activePlayers === player ? 'active' : ''}`}
-              aria-pressed={activePlayers === player}
-              onClick={() => setActivePlayers(activePlayers === player ? null : player)}
-            >
-              {player}人
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="filter-section">
-        <h3>プレイ時間</h3>
-        <div className="filter-grid filter-grid--single">
-          {TIME_FILTERS.map((time) => (
-            <button
-              key={time.id}
-              type="button"
-              className={`filter-btn ${activeTime === time.id ? 'active' : ''}`}
-              aria-pressed={activeTime === time.id}
-              onClick={() => setActiveTime(activeTime === time.id ? null : time.id)}
-            >
-              {time.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      <FilterGroup title="プレイ人数" options={PLAYER_FILTERS.map(id => ({ id, label: id + '人' }))}
+        active={activePlayers} select={setActivePlayers} />
+      <FilterGroup title="プレイ時間" options={TIME_FILTERS} active={activeTime} select={setActiveTime} singleColumn />
       {availableTiers.length > 0 && (
-        <div className="filter-section">
-          <h3>戦略ティア</h3>
-          <div className="filter-grid">
-            {availableTiers.map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                className={`filter-btn ${activeTier === tier ? 'active' : ''}`}
-                aria-pressed={activeTier === tier}
-                onClick={() => setActiveTier(activeTier === tier ? null : tier)}
-              >
-                戦略ティア {tier}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterGroup title="戦略ティア" options={availableTiers.map(id => ({ id, label: '戦略ティア ' + id }))}
+          active={activeTier} select={setActiveTier} />
       )}
-
       <div className="filter-section">
         <button type="button" className="filter-btn filter-reset-button" onClick={clearFilters}>
           フィルターをリセット
