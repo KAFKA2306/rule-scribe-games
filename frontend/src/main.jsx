@@ -16,7 +16,6 @@ const ListsPage = lazy(() => import('./pages/ListsPage.jsx'))
 
 import { AuthProvider } from './auth/AuthContext.jsx'
 import AppShell from './components/AppShell.jsx'
-import LoadingFallback from './components/LoadingFallback.jsx'
 import { installMobileFilterFocus } from './lib/mobileFilterFocus.js'
 
 installMobileFilterFocus()
@@ -39,43 +38,24 @@ function readSsrGameData() {
 
 const initialSsrGame = readSsrGameData()
 
+const loadingPage = (
+  <div className="loading-fallback" role="status" aria-live="polite">
+    <p>読み込み中...</p>
+  </div>
+)
+
 const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      {
-        path: '/',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <App />
-          </Suspense>
-        ),
-      },
-      {
-        path: '/games/:slug',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <GamePage initialGame={initialSsrGame} />
-          </Suspense>
-        ),
-      },
-      {
-        path: '/lists',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <ListsPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: '/data',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <DataPage />
-          </Suspense>
-        ),
-      },
-    ],
+      { path: '/', element: <App /> },
+      { path: '/games/:slug', element: <GamePage initialGame={initialSsrGame} /> },
+      { path: '/lists', element: <ListsPage /> },
+      { path: '/data', element: <DataPage /> },
+    ].map(({ path, element }) => ({
+      path,
+      element: <Suspense fallback={loadingPage}>{element}</Suspense>,
+    })),
   },
 ])
 
