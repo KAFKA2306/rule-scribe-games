@@ -126,12 +126,13 @@ function decodedHash() {
   }
 }
 
-function searchSections(sections, query) {
-  const normalizedQuery = normalizeSearchText(query)
-  if (!normalizedQuery) return []
+/** @param {string} query @returns {string[]} */
+function searchTokens(query) {
+  return normalizeSearchText(query).match(/\S+/g) ?? []
+}
 
-  const tokens = normalizedQuery.split(' ').filter(Boolean)
-  return sections.filter((section) => tokens.every((token) => section.searchText.includes(token)))
+function searchSections(sections, tokens) {
+  return tokens.length ? sections.filter((section) => tokens.every((token) => section.searchText.includes(token))) : []
 }
 
 function trustedRuleReferences(entry) {
@@ -147,57 +148,33 @@ function glossaryEntrySearchText(entry) {
   ].filter(Boolean).join(' '))
 }
 
-function matchingRuleReferences(entry, query) {
-  const normalizedQuery = normalizeSearchText(query)
-  if (!normalizedQuery) return []
-
-  const tokens = normalizedQuery.split(' ').filter(Boolean)
-  const entrySearchText = glossaryEntrySearchText(entry)
-  return trustedRuleReferences(entry).filter((reference) => {
-    const searchable = normalizeSearchText([
-      entrySearchText,
-      reference.normalized_statement,
-      reference.player_count ? `${reference.player_count}人` : null,
-      ruleReferenceSourceLabel(reference),
-    ].filter(Boolean).join(' '))
-    return tokens.every((token) => searchable.includes(token))
-  })
-}
-
-function searchGlossary(entries, query) {
-  const normalizedQuery = normalizeSearchText(query)
-  if (!normalizedQuery) return []
-
-  const tokens = normalizedQuery.split(' ').filter(Boolean)
-  return entries.filter((entry) => {
+/** @param {string[]} tokens */
+function searchGlossary(entries, tokens) {
+  if (!tokens.length) return []
+  return entries.flatMap((entry) => {
     const entrySearchText = glossaryEntrySearchText(entry)
-    if (tokens.every((token) => entrySearchText.includes(token))) return true
-    return matchingRuleReferences(entry, query).length > 0
+    const entryMatches = tokens.every((token) => entrySearchText.includes(token))
+    const references = trustedRuleReferences(entry).filter((reference) => {
+      const searchable = normalizeSearchText([
+        entrySearchText,
+        reference.normalized_statement,
+        reference.player_count ? `${reference.player_count}人` : null,
+        ruleReferenceSourceLabel(reference),
+      ].filter(Boolean).join(' '))
+      return tokens.every((token) => searchable.includes(token))
+    })
+    if (!entryMatches && !references.length) return []
+    return [{
+      entry,
+      sourceLabels: [...new Set(references.map(ruleReferenceSourceLabel).filter(Boolean))],
+      playerCounts: [...new Set(references.map((reference) => reference.player_count).filter(Boolean))],
+    }]
   })
 }
 
-function glossaryResultContext(entry, query) {
-  const normalizedQuery = normalizeSearchText(query)
-  const tokens = normalizedQuery.split(' ').filter(Boolean)
-  const entrySearchText = glossaryEntrySearchText(entry)
-  const referencesMatchingQuery = matchingRuleReferences(entry, query)
-  const references = referencesMatchingQuery.length > 0
-    ? referencesMatchingQuery
-    : tokens.every((token) => entrySearchText.includes(token))
-      ? trustedRuleReferences(entry)
-      : []
-  const sourceLabels = [...new Set(references.map(ruleReferenceSourceLabel).filter(Boolean))]
-  const playerCounts = [...new Set(references.map((reference) => reference.player_count).filter(Boolean))]
-  return {
-    sourceLabels,
-    playerCounts,
-  }
-}
-
-function resultSnippet(section, query) {
+function resultSnippet(section, tokens) {
   if (!section.body) return 'この見出しへ移動します。'
 
-  const tokens = normalizeSearchText(query).split(' ').filter(Boolean)
   const sentences = section.body.match(/[^。！？!?]+[。！？!?]?/gu) || [section.body]
   const matchedSentences = sentences.filter((sentence) => {
     const normalizedSentence = normalizeSearchText(sentence)
@@ -314,11 +291,11 @@ function RuleMarkdown({ markdown = '', ruleNodes = [] }) {
   const [glossaryStatus, setGlossaryStatus] = useState('loading')
   const [glossarySlug, setGlossarySlug] = useState(null)
   const sections = useMemo(() => getRuleSections(markdown), [markdown])
-  const sectionResults = useMemo(() => searchSections(sections, query), [sections, query])
-  const currentGlossaryEntries = glossarySlug === slug ? glossaryEntries : []
-  const glossaryResults = useMemo(() => searchGlossary(currentGlossaryEntries, query), [currentGlossaryEntries, query])
+  const tokens = useMemo(() => searchTokens(query), [query])
+  const sectionResults = useMemo(() => searchSections(sections, tokens), [sections, tokens])
+  const glossaryResults = useMemo(() => searchGlossary(glossarySlug === slug ? glossaryEntries : [], tokens), [glossarySlug, slug, glossaryEntries, tokens])
   const headingComponents = useMemo(() => createHeadingComponents(sections), [sections])
-  const hasQuery = normalizeSearchText(query).length > 0
+  const hasQuery = tokens.length > 0
   const resultCount = sectionResults.length + glossaryResults.length
 
   useEffect(() => {
@@ -414,29 +391,28 @@ function RuleMarkdown({ markdown = '', ruleNodes = [] }) {
                     {sectionResults.map((section) => (
                       <li key={section.id} style={{ marginBlock: '0.6rem' }}>
                         <a href={`#${section.id}`}><strong>{section.label}</strong></a>
-                        <div style={{ marginTop: '0.2rem' }}>{resultSnippet(section, query)}</div>
+                        <div style={{ marginTop: '0.2rem' }}>{resultSnippet(section, tokens)}</div>
                       </li>
                     ))}
                   </ul>
                 )}
                 {glossaryResults.length > 0 && (
                   <ul aria-label="用語集の検索結果" style={{ margin: '0.75rem 0 0', paddingInlineStart: '1.25rem' }}>
-                    {glossaryResults.map((entry) => {
-                      const context = glossaryResultContext(entry, query)
+                    {glossaryResults.map(({ entry, sourceLabels, playerCounts }) => {
                       return (
                         <li key={entry.concept_id} style={{ marginBlock: '0.6rem' }}>
                           <a href={glossaryConceptFragment(entry.concept_id)}><strong>{entry.label}</strong></a>
                           {entry.aliases?.length > 0 && (
                             <div className="game-empty-note" style={{ marginTop: '0.2rem' }}>別名: {entry.aliases.join(' / ')}</div>
                           )}
-                          {context.sourceLabels.length > 0 && (
+                          {sourceLabels.length > 0 && (
                             <div className="game-empty-note" style={{ marginTop: '0.2rem' }}>
-                              出典: {context.sourceLabels.join(' / ')}
+                              出典: {sourceLabels.join(' / ')}
                             </div>
                           )}
-                          {context.playerCounts.length > 0 && (
+                          {playerCounts.length > 0 && (
                             <div className="game-empty-note" style={{ marginTop: '0.2rem' }}>
-                              人数条件: {context.playerCounts.map((count) => `${count}人`).join(' / ')}
+                              人数条件: {playerCounts.map((count) => `${count}人`).join(' / ')}
                             </div>
                           )}
                         </li>
