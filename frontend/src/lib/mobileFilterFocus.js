@@ -57,19 +57,12 @@ export function installMobileFilterFocus() {
 
     if (event.key !== 'Tab') return
     const focusable = visibleFocusableElements(filters)
-    if (focusable.length === 0) {
-      event.preventDefault()
-      return
-    }
-
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
+    const [destination, boundary] = event.shiftKey ? [last, first] : [first, last]
+    if (boundary && document.activeElement !== boundary) return
+
+    event.preventDefault()
+    destination?.focus()
   })
 }
