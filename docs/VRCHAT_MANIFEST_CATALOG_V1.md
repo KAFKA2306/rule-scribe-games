@@ -1,139 +1,70 @@
 # VRChat Manifest Catalog v1
 
-Issue: https://github.com/KAFKA2306/rule-scribe-games/issues/184
+ボドゲのミカタで登録済みのゲームと版を探し、その版のVRChat用マニフェストを読むAPIです。ルールの正本はゲーム側に置き、VRChat側は公開済みの宣言だけを読みます。[実装案件 #184](https://github.com/KAFKA2306/rule-scribe-games/issues/184)
 
-## Public read contract
+<a id="public-read-contract"></a>
+## カタログと版を取得する
 
-RuleScribe exposes two read-only endpoints:
+- `GET /api/vrchat/v1/catalog`：公開カタログを読む。
+- `GET /api/vrchat/v1/manifests/{slug}/{ruleset_id}`：指定した版のマニフェストを読む。
 
-- `GET /api/vrchat/v1/catalog`
-- `GET /api/vrchat/v1/manifests/{slug}/{ruleset_id}`
-
-Both responses are JSON, include `ETag`, and advertise:
+どちらもJSONと `ETag` を返します。カタログと選択した版を保存し、操作のたびに読み直さず、再確認時に保存したETagを `If-None-Match` で送ります。一致すれば本文なしの `304 Not Modified` が返ります。
 
 `Cache-Control: public, max-age=300, stale-while-revalidate=3600`
 
-Clients should cache the catalog and selected manifest instead of fetching on every interaction.
-If the client sends the current `If-None-Match`, the API returns `304 Not Modified` with no body.
+<a id="manifest-response-states"></a>
+## 応答にマニフェストが含まれる条件
 
-## Versioned external schemas
+| 状態 | 意味 |
+| --- | --- |
+| `available` | BoardGameModule Manifest v1を `manifest` に返す |
+| `not_registered` | 登録にその作品・版の組がない |
+| `unavailable` | 登録済みで公開できる状態ではない |
+| `unsupported` | 現行ランタイムに対応していない |
+| `retired` | 公開を終了した |
+| `invalid` | `playable` の登録はあるが、正本からその版を照合できなかった |
 
-The transport boundary is published as checked-in JSON Schema Draft 2020-12 documents:
+`manifest` を含めるのは `available` だけです。この条件は応答スキーマで定義します。
+
+<a id="publication-registry"></a>
+## 何を公開するかは登録で決める
+
+`data/vrchat/module-bindings-v1.json` が公開登録の正本です。`(slug, rulesetId)` を [BoardGameModule Manifest v1](VRCHAT_MANIFEST_V1.md) の `ModuleBinding` に結び、`playable`、`unavailable`、`unsupported`、`retired` を記録します。`playable` 以外には機械可読の `reasonCode` が必要です。
+
+初期登録は空です。公開前の全件調査、権利、阻害要因は #185、実行モジュールの互換性はVRMine #32で扱います。
+
+<a id="fail-closed-behavior"></a>
+## 同じ版のルールで組み立てる
+
+`playable` の登録を返す前に、サーバーが `GameDetail`、指定どおりの `RuleSet` と Rule Graph、利用可能な Component Set・Property Definition、#183 の決定論的な投影結果を照合します。必須の識別子や Rule Graph が不足・不一致・無効なら、カタログと個別応答を `invalid` にします。別の版・言語・プラットフォームで補いません。
+
+登録が `unavailable`、`unsupported`、`retired` なら、正本を再取得せずその状態を返します。
+
+<a id="versioned-external-schemas"></a>
+## 配布形式とゲームの宣言は別々に版を管理する
+
+JSON Schema Draft 2020-12の定義は以下に置きます。
 
 - `schemas/vrchat/manifest-catalog-v1.schema.json`
 - `schemas/vrchat/manifest-read-response-v1.schema.json`
-- nested manifest: `schemas/vrchat/board-game-module-manifest-v1.schema.json`
+- `schemas/vrchat/board-game-module-manifest-v1.schema.json`（応答スキーマが参照）
 
-The read-response schema references the #183 BoardGameModule schema rather than copying its fields.
-This keeps the API envelope and the game manifest as separate versioned contracts.
+<a id="revisions-and-compatibility"></a>
+カタログは配布形式の `schemaVersion`、ゲーム宣言の `manifestSchemaVersion`、公開項目のSHA-256である `catalogRevision` を持ちます。各項目に `moduleId`、`moduleVersionRange`、状態、理由、マニフェストのパスを載せます。マニフェストは元の版のリビジョンと `generatedAt` を持ち、カタログや本文が変わればETagも変わります。
 
-The schema gate validates both positive and fail-closed cases. It rejects, among other things:
+<a id="security-boundary"></a>
+## 公開APIは読み取り専用
 
-- malformed catalog SHA-256 revisions;
-- a non-playable catalog entry without `reasonCode`;
-- an `available` read response without a manifest;
-- a non-available read response that leaks a manifest payload.
+このAPIは `GET` のみで、認証情報やサービスロールの秘密を受け取りません。`moduleId` と対応機能はサーバー側の登録で決まり、クライアントから任意のモジュールを指定して公開状態を変えることはできません。
 
-`scripts/validate_vrchat_catalog_schemas.py` validates the checked-in schemas themselves and exercises
-those cases using the existing #183 card-centric manifest fixture. CI installs `jsonschema` only for
-this contract step, so the application dependency/lockfile surface is unchanged.
+<a id="verification"></a>
+## 既存の確認方法
 
-## Publication registry
+`backend/tests/test_vrchat_catalog.py` は、空の登録、1回の取得での投影、状態・版・構成物参照、読み取り専用の経路、リビジョンとキャッシュ・`304` を扱います。
 
-`data/vrchat/module-bindings-v1.json` is the only production publication registry.
-It is deployment metadata, not a second source of board-game rules.
+`scripts/validate_vrchat_catalog_schemas.py` は #183 のカード中心の例を用い、不正なSHA-256、`reasonCode` がない未公開項目、`available` に本文がない応答、それ以外に本文がある応答を拒否します。CIはこの形式確認にだけ `jsonschema` を使い、#183 の契約と併せてネットワークなしで確認します。
 
-Each entry binds one canonical `(slug, rulesetId)` to the explicit `ModuleBinding` introduced by
-BoardGameModule Manifest v1 and declares one publication state:
+<a id="production-verification-state"></a>
+## 2026年8月14日の公開記録
 
-- `playable`
-- `unavailable`
-- `unsupported`
-- `retired`
-
-Non-playable records require a machine-readable `reasonCode`.
-
-The initial production registry is intentionally empty. Issue #185 owns full-catalog readiness,
-rights, and blocker auditing and may only promote audited games into this registry. VRMine #32 owns
-runtime module compatibility.
-
-## Fail-closed behavior
-
-A registry entry marked `playable` is still not trusted blindly. Before it is returned as playable,
-the service reloads and validates:
-
-1. canonical `GameDetail`;
-2. the exact canonical `RuleSet`;
-3. the exact Rule Graph for that RuleSet;
-4. the available Component Set/Property Definition catalog;
-5. the deterministic #183 manifest projection.
-
-If any required identity or Rule Graph is missing, mismatched, or invalid, the manifest response is
-`invalid` and the catalog entry is downgraded to `invalid`. The API never substitutes another
-edition, language, platform, or RuleSet.
-
-Known `unavailable`, `unsupported`, and `retired` entries are returned as such without reading the
-canonical services. An unknown `(slug, rulesetId)` returns `not_registered`.
-
-## Manifest response states
-
-`GET /api/vrchat/v1/manifests/{slug}/{ruleset_id}` returns one envelope with:
-
-- `available` — `manifest` contains one BoardGameModule Manifest v1;
-- `not_registered` — no publication binding exists;
-- `unavailable` — binding exists but is not publishable yet;
-- `unsupported` — current runtime contract cannot support the game;
-- `retired` — binding was intentionally retired;
-- `invalid` — a binding claimed playable but canonical projection validation failed.
-
-Only `available` contains a manifest payload. The external read-response JSON Schema enforces this
-rather than relying on client convention.
-
-## Revisions and compatibility
-
-The catalog contains:
-
-- `schemaVersion` — catalog transport schema version;
-- `manifestSchemaVersion` — expected BoardGameModule Manifest version;
-- `catalogRevision` — SHA-256 of the validated public catalog entries;
-- per-entry `moduleId`, `moduleVersionRange`, status, reason, and manifest path.
-
-The manifest itself carries its canonical RuleSet revision and explicit `generatedAt` snapshot.
-A changed catalog or manifest payload produces a different HTTP ETag.
-
-## Security boundary
-
-This API has no POST/PATCH/PUT/DELETE route, accepts no credentials or service-role secret, and
-cannot mutate canonical game data. Runtime module binding is server-side versioned metadata; a
-client cannot supply an arbitrary `moduleId` or capability declaration to make a game playable.
-
-## Verification
-
-`backend/tests/test_vrchat_catalog.py` verifies:
-
-- production registry schema and empty fail-closed baseline;
-- one-fetch selected manifest projection;
-- `not_registered` and `unsupported` states;
-- downgrade from claimed `playable` to `invalid` when canonical Rule Graph is unavailable;
-- GET-only route surface;
-- catalog revision, cache headers, ETag, and conditional `304`;
-- manifest schema version and component-set references.
-
-The dedicated CI gate also:
-
-- runs the #183 manifest contract tests so transport changes cannot drift from the versioned
-  BoardGameModule Manifest JSON Schema;
-- validates the catalog/read-response Draft 2020-12 schemas as actual external-consumer contracts;
-- exercises positive and negative envelope fixtures without network access.
-
-## Production verification state
-
-The merge commit for PR #195 (`3458ccfe8e2c64aee67b3c3965a9b61781237de4`) passed the production
-Vercel build and environment checks on 2026-08-14. The repository's deployment-budget gate reported
-`quota_saturated`, so the canonical Vercel Git production deployment verification was deliberately
-skipped and no deployment was created by GitHub Actions.
-
-Issue #184 therefore remains open until a canonical production deployment is available and both live
-endpoints pass a schema/cache smoke check. The checked-in catalog/read-response JSON Schema CI gate
-is independent of that deployment quota and is required before the transport contract is considered
-complete in source control.
+[PR #195](https://github.com/KAFKA2306/rule-scribe-games/pull/195) の統合版 `3458ccfe8e2c64aee67b3c3965a9b61781237de4` はVercelのビルド・環境確認を通過しました。当時は配布枠が `quota_saturated` のため、GitHub Actionsで本番デプロイと公開URLの確認を行っていません。コード側の確認と、公開された2経路の応答確認は別です。現在の公開状態はこの記録では分かりません。
