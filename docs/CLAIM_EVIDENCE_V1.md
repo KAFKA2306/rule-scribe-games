@@ -35,32 +35,13 @@
 
 ### Claim
 
-Sourceから評価する最小の事実単位です。
-
-- stable `claim_id`
-- `ruleset_id`
-- claim type
-- normalized payload
-- concrete target
-- lifecycle status
-- generator provenance
-
-Claim lifecycle (`unknown / candidate / accepted / rejected`) と Evidence support status は別概念です。Evidenceが支持していても、review lifecycleが`accepted`になるまではpresentation truthへ昇格させません。
+資料と照合できる一つの記述です。固定の `claim_id`、`ruleset_id`、種類、正規化した内容、対象、審査状態、生成元を記録します。審査状態は `unknown`、`candidate`、`accepted`、`rejected` のいずれかです。
 
 ### EvidenceBinding
 
-ClaimとSourceを明示的に関連付けます。
+記述と資料を、`supports`（支持）、`contradicts`（反証）、`contextualizes`（背景）、`unresolved`（未判定）で結びます。一つの資料は複数の記述を支えられ、一つの記述には複数の資料を結べます。支持と反証は上書きせず、両方を残します。
 
-Relations:
-
-- `supports`
-- `contradicts`
-- `contextualizes`
-- `unresolved`
-
-1 Source -> 複数Claim、複数Source -> 1 Claimを許可します。相反するSourceを上書きで消さず、`supports`と`contradicts`を同じClaimに保持できます。
-
-同一 `(claim, source, locator, relation)` の重複bindingは拒否します。locatorが取得できず`NULL`の場合も、partial unique indexにより同一`(claim, source, relation)`の重複を許可しません。
+同じ `(claim, source, locator, relation)` は1件に限ります。`locator` が `NULL` の場合は、部分一意索引で `(claim, source, relation)` の重複を防ぎます。
 
 ## Target contract
 
@@ -148,21 +129,16 @@ field_path = min_age
 
 ## Support status
 
-Evidence support statusはEvidenceBinding relationから決定論的に導出します。
+資料の支持状況は、記述に結び付いた `EvidenceBinding` から決めます。
 
-- supportsのみ -> `supported`
-- supports + contradicts -> `contested`
-- contradictsのみ -> `contradicted`
-- supporting evidenceなし -> `unresolved`
+| 支持 | 反証 | 状態 |
+| --- | --- | --- |
+| あり | なし | `supported` |
+| あり | あり | `contested` |
+| なし | あり | `contradicted` |
+| なし | なし | `unresolved` |
 
-`projection_eligible=true`となるのは、次の両方を満たすclaimだけです。
-
-1. lifecycleが`accepted`
-2. support statusが`SUPPORTED`、すなわちsupportが存在しcontradictionがない
-
-したがって`unknown / candidate / rejected`は、supporting sourceが存在してもprojection対象になりません。
-
-Source trust、publisher identity、URL domain、entity-level `verification_status`から`projection_eligible`を推測しません。
+表示候補（`projection_eligible=true`）になるのは、審査が `accepted` で、根拠が `supported`（`SUPPORTED`）の記述だけです。資料の信頼性、出版元、URLのドメイン、対象全体の `verification_status` は、この判定の代わりになりません。
 
 ## API
 
