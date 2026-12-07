@@ -133,78 +133,69 @@ export default function ListsPage() {
     else fetchSelectedDetail(selectedId, { force: true }).catch(() => {})
   }
 
-  const createList = async (event) => {
-    event.preventDefault()
-    const name = newName.trim()
-    if (!name || busyAction) return
-    setBusyAction('create')
+  const updateDetail = (nextDetail) => {
+    detailCache.current.set(selectedId, nextDetail)
+    setDetail(nextDetail)
+  }
+
+  const mutate = async (action, operation) => {
+    setBusyAction(action)
     setError('')
     try {
-      const created = await api.post('/api/lists', { name, visibility: 'private' })
-      setNewName('')
-      const nextLists = await refreshIndex()
-      setIndexReady(true)
-      if (nextLists.some((list) => list.id === created.id)) chooseList(created.id)
+      await operation()
     } catch (err) {
       setError(err.message)
     } finally {
       setBusyAction('')
     }
+  }
+
+  const createList = async (event) => {
+    event.preventDefault()
+    const name = newName.trim()
+    if (!name || busyAction) return
+    await mutate('create', async () => {
+      const created = await api.post('/api/lists', { name, visibility: 'private' })
+      setNewName('')
+      const nextLists = await refreshIndex()
+      setIndexReady(true)
+      if (nextLists.some((list) => list.id === created.id)) chooseList(created.id)
+    })
   }
 
   const renameList = async () => {
     if (!detail || detail.system_key || busyAction) return
     const name = window.prompt('新しいリスト名', detail.name)?.trim()
     if (!name || name === detail.name) return
-    setBusyAction('rename')
-    setError('')
-    try {
+    await mutate('rename', async () => {
       const renamed = await api.patch(`/api/lists/${detail.id}`, { name })
       const nextDetail = { ...detail, ...renamed, items: detail.items }
-      detailCache.current.set(selectedId, nextDetail)
-      setDetail(nextDetail)
+      updateDetail(nextDetail)
       await refreshIndex()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusyAction('')
-    }
+    })
   }
 
   const deleteList = async () => {
     if (!detail || detail.system_key || busyAction || !window.confirm(`「${detail.name}」を削除しますか？`)) return
-    setBusyAction('delete')
-    setError('')
-    try {
+    await mutate('delete', async () => {
       await api.delete(`/api/lists/${detail.id}`)
       detailCache.current.delete(selectedId)
       await refreshIndex()
       chooseList(OWNED_SELECTION)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusyAction('')
-    }
+    })
   }
 
   const removeItem = async (item) => {
     if (!detail || busyAction) return
-    setBusyAction(`remove:${item.id}`)
-    setError('')
-    try {
+    await mutate(`remove:${item.id}`, async () => {
       if (detail.system_key === 'owned' && item.game_id) {
         await api.delete(`/api/owned-games/${item.game_id}`)
       } else if (detail.id) {
         await api.delete(`/api/lists/${detail.id}/items/${item.id}`)
       }
       const nextDetail = { ...detail, items: detail.items.filter((candidate) => candidate.id !== item.id) }
-      detailCache.current.set(selectedId, nextDetail)
-      setDetail(nextDetail)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusyAction('')
-    }
+      updateDetail(nextDetail)
+    })
   }
 
   const moveItem = async (index, delta) => {
@@ -215,19 +206,14 @@ export default function ListsPage() {
     const items = [...detail.items]
     ;[items[index], items[nextIndex]] = [items[nextIndex], items[index]]
     const optimistic = { ...detail, items }
-    detailCache.current.set(selectedId, optimistic)
-    setDetail(optimistic)
-    setBusyAction('reorder')
-    setError('')
-    try {
-      await api.put(`/api/lists/${detail.id}/order`, { item_ids: items.map((item) => item.id) })
-    } catch (err) {
-      detailCache.current.set(selectedId, previous)
-      setDetail(previous)
-      setError(err.message)
-    } finally {
-      setBusyAction('')
-    }
+    updateDetail(optimistic)
+    await mutate('reorder', () => api.put(
+      `/api/lists/${detail.id}/order`,
+      { item_ids: items.map((item) => item.id) },
+    ).catch((err) => {
+      updateDetail(previous)
+      throw err
+    }))
   }
 
   if (authLoading) {
