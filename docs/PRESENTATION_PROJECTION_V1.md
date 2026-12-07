@@ -20,7 +20,11 @@ GET /api/games/{slug}/presentation?rule_set_id=...&language_code=ja
 
 <a id="failure-semantics"></a>
 
-ゲームがなければ404。ゲームは存在しても、指定の版が不明・無効、または採用できるルール・用語がない場合は200＋`status=not_available`。読み取り失敗はサーバーエラーとして区別します。
+| 応答 | 意味 |
+| --- | --- |
+| `404` | ゲームが見つからない |
+| `200` ＋ `status=not_available` | ゲームはあるが、指定の版が不明・無効か、表示できるルール・用語がない |
+| サーバーエラー | 読み取りに失敗した |
 
 <a id="sections"></a>
 
