@@ -16,16 +16,6 @@ def _normalize(value: str | None) -> str:
     return unicodedata.normalize("NFKC", value or "").casefold().strip()
 
 
-def _matches_query(game: dict[str, Any], query: str) -> bool:
-    needle = _normalize(query)
-    if not needle:
-        return True
-    return any(
-        needle in _normalize(str(game.get(field) or ""))
-        for field in ("title", "title_ja", "title_en", "summary", "description")
-    )
-
-
 def _matches_players(game: dict[str, Any], players: str | None) -> bool:
     if not players:
         return True
@@ -126,31 +116,6 @@ def _query_ranked_search_results(
     return _project_result({"data": filtered[offset : offset + limit], "total": len(filtered)})
 
 
-def _query_local(
-    *,
-    q: str | None,
-    players: str | None,
-    time_filter: DirectoryTime | None,
-    tier: str | None,
-    sort: DirectorySort,
-    limit: int,
-    offset: int,
-) -> dict[str, Any]:
-    rows = local_db.list_recent(limit=50000, offset=0)["data"]
-    filtered = [
-        game
-        for game in rows
-        if not should_hide_game_from_search(str(game.get("slug") or ""))
-        and _matches_query(game, q or "")
-        and _matches_players(game, players)
-        and _matches_time(game, time_filter)
-        and (not tier or game.get("strategy_tier") == tier)
-    ]
-    reverse = sort in {"recent", "year"}
-    filtered.sort(key=lambda game: _sort_key(game, sort), reverse=reverse)
-    return _project_result({"data": filtered[offset : offset + limit], "total": len(filtered)})
-
-
 async def list_directory_games(
     *,
     q: str | None = None,
@@ -177,15 +142,10 @@ async def list_directory_games(
 
     if supabase.is_local():
         local_db.init_db()
-        return _query_local(
-            q=None,
-            players=players,
-            time_filter=time_filter,
-            tier=tier,
-            sort=sort,
-            limit=limit,
-            offset=offset,
-        )
+        rows = local_db.list_recent(limit=50000, offset=0)["data"]
+        filtered = _filter_rows(rows, players=players, time_filter=time_filter, tier=tier)
+        filtered.sort(key=lambda game: _sort_key(game, sort), reverse=sort in {"recent", "year"})
+        return _project_result({"data": filtered[offset : offset + limit], "total": len(filtered)})
 
     def _q() -> dict[str, Any]:
         query = supabase._get_client().table("games").select("*", count="exact")
