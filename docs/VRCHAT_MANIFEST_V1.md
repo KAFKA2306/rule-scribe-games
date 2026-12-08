@@ -1,122 +1,50 @@
-# BoardGameModule Manifest v1
+# VRMineに渡すゲームの仕様（BoardGameModule Manifest v1）
 
-Issue: https://github.com/KAFKA2306/rule-scribe-games/issues/183
+選んだ一つのルールセットを、VRMineが読み込めるマニフェストに変換します。ルールの正本は `Game / RuleSet / RuleGraph / ComponentCatalog` のままです。実行は `moduleId` で指定した、検証済みのVRMineモジュールが担います。
 
-## Purpose
+<a id="purpose"></a>
+<a id="source-boundary"></a>
 
-`BoardGameModule Manifest v1` is a deterministic, read-only projection from the canonical
-`Game / RuleSet / RuleGraph / ComponentCatalog` data into the declarative contract consumed
-by `KAFKA2306/vrmine`.
+## 変換に渡すもの
 
-It is **not** a second rule source and it never contains executable Udon/UdonSharp code.
-The runtime implementation remains a prebuilt, validated VRMine module selected by `moduleId`.
+- `GameDetail` と、対象を明示した一つの `RuleSet`
+- その版の `RuleGraphReadResponse` と、あれば同じ版の `ComponentCatalog`
+- 対応する実行モジュールと機能を指定した `ModuleBinding`
+- タイムゾーン付きの生成日時 `generatedAt`
 
-## Source boundary
+変換時に時計・ネットワーク・DB・LLMを使わず、同じ入力から同じ `canonical_json()` を作ります。実行機能の対応状況は `ModuleBinding` に明示します。指定のない機能は `unknown`。ルール文や構成物の名前から推測しません。
 
-The projector accepts:
+<a id="identity-isolation"></a>
 
-1. canonical `GameDetail`;
-2. one explicit canonical `RuleSet`;
-3. the `RuleGraphReadResponse` for exactly that RuleSet;
-4. an optional `ComponentCatalog` for exactly that RuleSet;
-5. an explicit `ModuleBinding` describing runtime support;
-6. an explicit timezone-aware `generatedAt`.
+## どの版か一致しなければ停止する
 
-The projector reads no wall clock, network, database, LLM, or remote source. With the same
-inputs it produces the same `canonical_json()` output.
+`GameDetail.id` と `RuleSet.game_id`、ゲームのslugと `RuleGraphReadResponse.slug`、`RuleSet.ruleset_id` と `RuleGraphReadResponse.rule_set_id` を照合します。言語・版・出典の改訂が分かる場合はその情報も照合し、構成物一覧は `ComponentCatalog.ruleset_id` で同じ版に結びます。BGA版、物理版、モバイル版は版ごとに変換します。
 
-`ModuleBinding` is deliberately separate from board-game truth. It declares which validated
-VRMine module is expected to execute the manifest. Capability values omitted from the binding
-are emitted as `unknown`; the projector must not infer support from rule text, mechanics labels,
-component names, or game title.
+<a id="contract"></a>
 
-## Identity isolation
+## マニフェストに入る情報
 
-Projection fails closed when any of these identities conflict:
+[JSON Schema](../schemas/vrchat/board-game-module-manifest-v1.schema.json) が出力の正本です。キーはcamelCaseです。
 
-- `GameDetail.id` vs `RuleSet.game_id`;
-- game slug vs `RuleGraphReadResponse.slug`;
-- `RuleSet.ruleset_id` vs `RuleGraphReadResponse.rule_set_id`;
-- available language / edition / source revision fields disagree;
-- `ComponentCatalog.ruleset_id` differs from the selected RuleSet.
+| 用途 | 項目 |
+| --- | --- |
+| ゲームと版 | `gameId`、`slug`、`rulesetId`、`locale`、`revision` |
+| 実行モジュール | `moduleId`、`moduleVersionRange`、`supportedPlatforms`、`interactionProfile`、`playerCount` |
+| 対応機能 | `capabilities` に全項目の `supported`・`unsupported`・`unknown` |
+| ルールと根拠 | `rules` のルールID、`componentSetRefs`、`evidence` の出典・記述・根拠・確認情報への参照 |
+| 形式と生成日時 | `schemaVersion`、`sourceSchemas`、`generatedAt` |
 
-Platform-specific rules therefore remain isolated by RuleSet identity. A BGA/physical/mobile
-ruleset must not be silently merged into another ruleset before projection.
+<a id="rule-references"></a>
 
-## Contract
+`rules` は、準備・進行段階・手番・行動・条件・効果・得点・ラウンド終了・ゲーム終了・勝利・例外・対象指定・競合解決・派生ルールを、安定した `rule_id` で参照します。ルールブック全文、元の画像、任意のHTML、実行式、Udon／UdonSharpコードは契約の対象外です。
 
-Machine-readable schema:
+<a id="compatibility"></a>
 
-`schemas/vrchat/board-game-module-manifest-v1.schema.json`
+## VRMineが読み込める条件
 
-The JSON representation uses camelCase keys for VRChat transport. Important fields are:
+`schemaVersion` はマニフェストの形式、`sourceSchemas` は生成元のRuleSet・RuleGraph・ComponentCatalogの形式です。`moduleId` は表示名と独立した実行モジュールのID。VRMineが `moduleVersionRange` を解釈し、形式を理解できない場合や互換モジュールが導入されていない場合は停止します。
 
-- `schemaVersion`
-- `gameId`, `slug`, `rulesetId`
-- `moduleId`, `moduleVersionRange`
-- `playerCount`
-- `supportedPlatforms`, `interactionProfile`
-- complete v1 `capabilities` map (`supported | unsupported | unknown`)
-- typed RuleGraph ID references under `rules`
-- `componentSetRefs`
-- source / claim / evidence / verification references under `evidence`
-- canonical source schema versions
-- `locale`, `revision`, `generatedAt`
+<a id="verification-fixtures"></a>
+<a id="next-work"></a>
 
-`generatedAt` is supplied by the caller and must contain a timezone offset. The projection
-layer does not call `now()`, which keeps generation reproducible for a fixed canonical snapshot.
-
-## Rule references
-
-Every current RuleGraph node type has a manifest bucket:
-
-- setup
-- phase
-- turn
-- action
-- condition
-- effect
-- scoring
-- round end
-- game end
-- victory
-- exception
-- targeting
-- conflict resolution
-- variant
-
-Only stable `rule_id` references are projected. Full rulebook text, source artwork, arbitrary
-HTML, and executable expressions are outside this contract.
-
-## Compatibility
-
-v1 module compatibility is explicit:
-
-- `schemaVersion` is the manifest schema version.
-- `moduleId` is a stable runtime identity independent of display title.
-- `moduleVersionRange` is an opaque compatibility range interpreted by VRMine.
-- `sourceSchemas` records the canonical RuleSet / RuleGraph / ComponentCatalog schema versions
-  used to create the manifest.
-
-VRMine must fail closed when it does not understand the manifest schema or cannot resolve a
-compatible installed module.
-
-## Verification fixtures
-
-`evaluation/vrchat/manifest-v1-fixtures.json` contains three structurally different fixtures:
-
-- card-centric;
-- tile-centric;
-- dice/token-centric.
-
-`backend/tests/test_vrchat_manifest.py` verifies deterministic output, identity isolation,
-fail-closed behavior, explicit unknown capability states, evidence traceability, schema parity,
-and fixture validation.
-
-## Next work
-
-This issue only establishes the projection contract.
-
-- #184 owns publication/catalog transport.
-- #185 owns full-catalog VRChat readiness and rights auditing.
-- VRMine #32 owns executable module contract/registry behavior.
+カード中心、タイル中心、ダイス・トークン中心の[入力例](../evaluation/vrchat/manifest-v1-fixtures.json)と[既存テスト](../backend/tests/test_vrchat_manifest.py)で契約を確認できます。[変換仕様 #183](https://github.com/KAFKA2306/rule-scribe-games/issues/183) · [カタログ配布 #184](https://github.com/KAFKA2306/rule-scribe-games/issues/184) · [移植可否と権利 #185](VRCHAT_READINESS_AUDIT_V1.md) · VRMine #32（実行モジュールの契約と登録）。
