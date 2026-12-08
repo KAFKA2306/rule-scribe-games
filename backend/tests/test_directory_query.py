@@ -3,6 +3,13 @@ import pytest
 from app.services import directory_query
 
 
+@pytest.fixture
+def local_directory(monkeypatch):
+    monkeypatch.setattr(directory_query.supabase, "is_local", lambda: True)
+    monkeypatch.setattr(directory_query.local_db, "init_db", lambda: None)
+    return monkeypatch
+
+
 def _game(
     game_id: str,
     *,
@@ -38,16 +45,16 @@ def _game(
     }
 
 
-def test_local_directory_filters_before_pagination(monkeypatch):
+@pytest.mark.asyncio
+async def test_local_directory_filters_before_pagination(local_directory):
     rows = [
         _game("a", title="Alpha", minimum=2, maximum=4, play_time=25, year=2024, created_at="2024-01-01", tier="A"),
         _game("b", title="Beta", minimum=5, maximum=6, play_time=45, year=2023, created_at="2025-01-01", tier="B"),
         _game("c", title="Alpha Plus", minimum=3, maximum=5, play_time=80, year=2025, created_at="2026-01-01", tier="A"),
     ]
-    monkeypatch.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
+    local_directory.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
 
-    result = directory_query._query_local(
-        q="alpha",
+    result = await directory_query.list_directory_games(
         players="3",
         time_filter="60-120",
         tier="A",
@@ -114,16 +121,16 @@ def test_time_filter_rejects_unknown_or_malformed_ranges():
     assert not directory_query._matches_time(malformed, "30-60")
 
 
-def test_local_directory_paginates_sorted_results(monkeypatch):
+@pytest.mark.asyncio
+async def test_local_directory_paginates_sorted_results(local_directory):
     rows = [
         _game("old", title="Old", minimum=2, maximum=4, play_time=30, year=2020, created_at="2020-01-01"),
         _game("new", title="New", minimum=2, maximum=4, play_time=30, year=2026, created_at="2026-01-01"),
         _game("middle", title="Middle", minimum=2, maximum=4, play_time=30, year=2023, created_at="2023-01-01"),
     ]
-    monkeypatch.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
+    local_directory.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
 
-    result = directory_query._query_local(
-        q=None,
+    result = await directory_query.list_directory_games(
         players=None,
         time_filter=None,
         tier=None,
@@ -136,15 +143,15 @@ def test_local_directory_paginates_sorted_results(monkeypatch):
     assert [game["id"] for game in result["data"]] == ["middle"]
 
 
-def test_five_plus_filter_matches_games_that_support_at_least_five(monkeypatch):
+@pytest.mark.asyncio
+async def test_five_plus_filter_matches_games_that_support_at_least_five(local_directory):
     rows = [
         _game("four", title="Four", minimum=2, maximum=4, play_time=30, year=2024, created_at="2024-01-01"),
         _game("five", title="Five", minimum=2, maximum=5, play_time=30, year=2024, created_at="2024-01-02"),
     ]
-    monkeypatch.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
+    local_directory.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
 
-    result = directory_query._query_local(
-        q=None,
+    result = await directory_query.list_directory_games(
         players="5+",
         time_filter=None,
         tier=None,
@@ -176,7 +183,8 @@ def test_ranked_search_keeps_canonical_relevance_for_default_sort():
     assert [game["id"] for game in result["data"]] == ["exact", "summary"]
 
 
-def test_directory_hides_unverified_and_unreviewed_prose(monkeypatch):
+@pytest.mark.asyncio
+async def test_directory_hides_unverified_and_unreviewed_prose(local_directory):
     rows = [
         _game(
             "unverified",
@@ -209,10 +217,9 @@ def test_directory_hides_unverified_and_unreviewed_prose(monkeypatch):
             created_at="2026-01-01",
         ),
     ]
-    monkeypatch.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
+    local_directory.setattr(directory_query.local_db, "list_recent", lambda limit, offset: {"data": rows, "total": len(rows)})
 
-    result = directory_query._query_local(
-        q=None,
+    result = await directory_query.list_directory_games(
         players=None,
         time_filter=None,
         tier=None,
