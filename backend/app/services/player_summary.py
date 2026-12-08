@@ -6,42 +6,29 @@ DIRECTORY_UNVERIFIED_SUMMARY = "概要は確認中です。"
 _LEGACY_RULE_SUMMARY_FIELDS = ("setup_summary", "gameplay_summary", "end_game_summary")
 
 
-def _extract_rule_section(rules_content: str | None, heading: str) -> str | None:
-    """Project one player-facing section from canonical source-bound markdown."""
-    if not rules_content:
-        return None
-
-    marker = f"## {heading}"
-    lines = rules_content.splitlines()
-    try:
-        start = lines.index(marker) + 1
-    except ValueError:
-        return None
-
-    items: list[str] = []
-    for line in lines[start:]:
-        stripped = line.strip()
-        if stripped.startswith("## "):
-            break
-        if not stripped:
-            continue
-        if stripped.startswith("- "):
-            stripped = stripped[2:].strip()
-        if stripped:
-            items.append(stripped)
-    return " ".join(items) or None
-
-
 def _canonical_coach_projection(rules_content: str | None) -> dict[str, str | None]:
-    setup = _extract_rule_section(rules_content, "セットアップ")
-    gameplay = _extract_rule_section(rules_content, "ゲーム進行")
-    end_condition = _extract_rule_section(rules_content, "終了条件・勝利")
-    scoring = _extract_rule_section(rules_content, "得点")
-    end_parts = [part for part in (end_condition, scoring) if part]
+    setup: list[str] = []
+    gameplay: list[str] = []
+    ending: list[str] = []
+    scoring: list[str] = []
+    unread = {
+        "## セットアップ": setup,
+        "## ゲーム進行": gameplay,
+        "## 終了条件・勝利": ending,
+        "## 得点": scoring,
+    }
+    section: list[str] | None = None
+    for raw in (rules_content or "").splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            section = unread.pop(raw, None)
+        elif section is not None and (item := line.removeprefix("- ").strip()):
+            section.append(item)
+
     return {
-        "setup_summary": setup,
-        "gameplay_summary": gameplay,
-        "end_game_summary": " ".join(end_parts) or None,
+        "setup_summary": " ".join(setup) or None,
+        "gameplay_summary": " ".join(gameplay) or None,
+        "end_game_summary": " ".join(ending + scoring) or None,
     }
 
 
@@ -76,10 +63,7 @@ def project_player_summary(game: dict[str, Any], *, source_bound: bool) -> dict[
 
 def project_directory_summary(game: dict[str, Any]) -> dict[str, Any]:
     """Hide unverified catalog prose at the discovery decision point."""
-    if (
-        game.get("identity_status") == "verified"
-        and game.get("content_review_status") in REVIEWED_SUMMARY_STATUSES
-    ):
+    if game.get("identity_status") == "verified" and game.get("content_review_status") in REVIEWED_SUMMARY_STATUSES:
         return game
 
     return {
